@@ -64,9 +64,15 @@ Reconstructed by the resume agent (GLM, **HTTP-only REST mode** — Python `requ
 - Docs (R14) were stale (tag v1.1.0, no ledger, harness rows empty) — corrected in this PR.
 - Orphaned runs (R15): zz-lock-probe 46150638757 cancelled (push main), 46150645792 failure (expected). Noted, not chased.
 
+### Resume-agent session actions (2026-11-29, GLM HTTP-only)
+- Reconstructed R1–R15 via API; wrote this ledger + probe snapshots; updated BACKLOG (done-with-evidence), JOURNEY (§6 handoff), harness §7 (Qwen partial + GLM measured rows). PR [#22](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/22), branch `agent/v111-wave-ledger`, commits `9d37b50` (ledger) · `9779140` (BACKLOG) · `0117bef` (JOURNEY) · `f754b70` (harness).
+- Dispatched **Smoke test on main** to certify the integrated tag content (GW#18 scripts had merged without a CI signal): run [46220468756](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46220468756) at head `afbe856` (= tag v1.1.1) — **all 7 jobs GREEN** incl. Release path + Signing assertions. No new proof cycles burned elsewhere (B1 reused RED 46120936424).
+- Sandbox reset three times this session; every step was pushed before the next — nothing lost.
+- **Not done (owner-gated):** TPL#6/#7/#8 merges; gateway ready-file PR (branch prepared, drift needs template main pinned first); probe archiving; D3/D2/D6 decisions.
+
 ### Exact resume points (if this session dies)
 1. **OWNER**: merge TPL#6 → TPL#7 → TPL#8 (template-main rule; order recommended in TPL#7 body).
-2. **THEN agent**: open PR from existing gateway branch `agent/pin-v111-template-copy` (ready-file pin v1.1.1) → drift-check must be GREEN (template main now v1.1.1) → merge. Never widen the drift allowlist.
+2. **THEN agent**: open PR from existing gateway branch `agent/pin-v111-template-copy` (ready-file pin v1.1.1) → drift-check must be GREEN (template main now v1.1.1) → merge. Never widen the drift allowlist. (Ledger/docs PR #22 already merged to main.)
 3. **THEN agent**: delete merged branches (TPL `agent/flutter-lints`, `agent/pin-v111`, `agent/lockfile-dispatcher`; GW `agent/pin-v111-template-copy`).
 4. **OWNER**: archive zz-c1-probe, zz-v111-probe, zz-lock-probe (never delete).
 5. **OWNER decisions**: D3 branch protection taps, D2 release signing, D6 per-ABI (briefs in the session report).
