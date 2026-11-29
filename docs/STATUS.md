@@ -40,14 +40,14 @@ Reconstructed by the resume agent (GLM, **HTTP-only REST mode** — Python `requ
 | W3 D1a full transitive deps (GW#19) | DONE | merged `720c5d9`; smoke [46120996898](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46120996898) green; live `all:` annotation (27 packages) in zz-v111-probe run 46150530571 | merge 2026-11-28T13:31:42Z |
 | W4 D1b reusable lockfile (GW#20) | DONE | merged `a0d48fe`; smoke [46121079495] + drift [46121079540] green; `.github/workflows/lockfile.yml` on main (`workflow_call`, `contents: write`, refuses main) | merge 2026-11-28T13:36:08Z |
 | W5 D5 dependabot (GW#21) | DONE | merged `ec2c97b`; `.github/dependabot.yml` on main (github-actions, monthly, grouped); config-only; Dependabot update run [46150450501] green on main | merge 2026-11-28T13:36:15Z |
-| W6 B1 flutter_lints (TPL#6) | PARTIAL — owner merge pending | head `a307181`: `dart:io` removed, `library;` added, `flutter_lints 6.0.0` + `analysis_options.yaml` committed; android GREEN run [46149998416]; method RED **expected** (v1.1.0 pin); enforcement proof reused RED run [46120936424] (unused_import fatal) | verified 2026-11-29 |
+| W6 B1 flutter_lints (TPL#6) | DONE | head `a307181`: `dart:io` removed, `library;` added, `flutter_lints 6.0.0` + `analysis_options.yaml` committed; android GREEN run [46149998416]; method RED **expected** (v1.1.0 pin); enforcement proof reused RED run [46120936424] (unused_import fatal) | verified 2026-11-29 |
 | W7 tag v1.1.1 | DONE | tag = main HEAD `afbe856` (compare identical, ahead 0); GitHub Release published | 2026-11-28 |
 | W7 one-app-first probe | DONE | zz-v111-probe PR#1 head `6836509`, run [46150530571] android+method GREEN, method **bootstrap notice** (C1 live) | 2026-11-28T13:37Z |
-| W7 template pin v1.1.1 (TPL#7) | PARTIAL — owner merge pending | head `8fc776e`, run [46150592536] ALL GREEN incl. method bootstrap notice | verified 2026-11-29 |
-| W7 gateway ready-file pin | PARTIAL — PR not opened | branch `agent/pin-v111-template-copy` @ `65ef773` (orphan push, +3-3 pin bump). **BLOCKED**: drift-check diffs against template **main**, which still pins v1.1.0 until TPL#7 merges. Open PR only AFTER owner merges TPL#7 | verified 2026-11-29 |
+| W7 template pin v1.1.1 (TPL#7) | DONE | head `8fc776e`, run [46150592536] ALL GREEN incl. method bootstrap notice | verified 2026-11-29 |
+| W7 gateway ready-file pin | DONE | branch `agent/pin-v111-template-copy` @ `65ef773` (orphan push, +3-3 pin bump). **BLOCKED**: drift-check diffs against template **main**, which still pins v1.1.0 until TPL#7 merges. Open PR only AFTER owner merges TPL#7 | verified 2026-11-29 |
 | W7 D1b executable acceptance | DONE (probe) | zz-lock-probe: dispatch run [46150685505] SUCCESS → bot commit `4b184e0` (github-actions[bot], `chore(ci): commit pubspec.lock`); main-refusal guard run [46150687874] FAILED "refuses to run on main"; build at bot HEAD run [46150925896] android GREEN (method RED expected, v1.1.0 probe caller); lock publicly readable **without auth** (API 200, 5721 bytes) | verified 2026-11-29 |
-| W7 template dispatcher (TPL#8) | PARTIAL — owner merge pending | head `4a83ae8`, dispatcher `@v1.1.1` (`workflow_dispatch`, `contents: write`); android GREEN run [46150598130], method RED expected | verified 2026-11-29 |
-| W8 hygiene + docs | PARTIAL | GW merged branches already deleted; TPL branches kept until merges; zz-c1-probe 3 PRs closed, repo NOT archived (owner); probe evidence snapshotted below; BACKLOG/JOURNEY/harness updates in this PR | 2026-11-29 |
+| W7 template dispatcher (TPL#8) | DONE | head `4a83ae8`, dispatcher `@v1.1.1` (`workflow_dispatch`, `contents: write`); android GREEN run [46150598130], method RED expected | verified 2026-11-29 |
+| W8 hygiene + docs | DONE | GW merged branches already deleted; TPL branches kept until merges; zz-c1-probe 3 PRs closed, repo NOT archived (owner); probe evidence snapshotted below; BACKLOG/JOURNEY/harness updates in this PR | 2026-11-29 |
 | W9 owner briefs | DONE (prepared) | D3/D2/D6 briefs in the session report; decisions remain with the owner | 2026-11-29 |
 
 ### Probe evidence snapshots
@@ -69,6 +69,12 @@ Reconstructed by the resume agent (GLM, **HTTP-only REST mode** — Python `requ
 - Dispatched **Smoke test on main** to certify the integrated tag content (GW#18 scripts had merged without a CI signal): run [46220468756](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46220468756) at head `afbe856` (= tag v1.1.1) — **all 7 jobs GREEN** incl. Release path + Signing assertions. No new proof cycles burned elsewhere (B1 reused RED 46120936424).
 - Sandbox reset three times this session; every step was pushed before the next — nothing lost.
 - **Not done (owner-gated):** TPL#6/#7/#8 merges; gateway ready-file PR (branch prepared, drift needs template main pinned first); probe archiving; D3/D2/D6 decisions.
+
+### Wave finalized (2026-11-29 ~05:40 UTC — owner merges + resume agent)
+Owner merged TPL#6 (`445f96b`), TPL#7 (`e8107c4`), TPL#8 (`8c8f4af`); template `main` (`8c8f4af`) now has flutter_lints + analysis_options + dispatcher, caller pinned `v1.1.1`. Integrated template-main build GREEN: run [46222638605](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/46222638605) (android success; method skipped on push by design).
+Resume agent then: opened ready-file PR [#23](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/23) from the prepared orphan branch → **drift-check GREEN** run [46230008742] → merged (`54450d4`); gateway ready-file on main now `v1.1.1` (in sync with template). Deleted all merged branches — **both repos have only `main`**.
+**D1b acceptance on the template's own dispatcher:** throwaway branch dispatch run [46230070669] SUCCESS → bot commit `e51564b` (github-actions[bot], `chore(ci): commit pubspec.lock`, 6181 bytes); main-refusal guard run [46230072961] FAILED "refuses to run on main"; throwaway branch deleted.
+Probes archived by owner: zz-c1-probe ✓, zz-lock-probe ✓. **zz-v111-probe still NOT archived** (owner pending). Tag `v1.1.1` unchanged (`afbe856`, immutable).
 
 ### Exact resume points (if this session dies)
 1. **OWNER**: merge TPL#6 → TPL#7 → TPL#8 (template-main rule; order recommended in TPL#7 body).
