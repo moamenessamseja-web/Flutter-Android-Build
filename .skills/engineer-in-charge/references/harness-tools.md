@@ -66,7 +66,8 @@ A harness can run this method if it can do all three: **read files, write files,
 | DSH BOX | to be filled after inspecting its tools | | | | not inspected |
 | MiniMax | to be filled after inspecting its tools | | | | not inspected |
 | Kimi | to be filled after inspecting its tools | | | | not inspected |
-| Qwen | to be filled after inspecting its tools | | | | not inspected |
+| GLM (resume agent, this session) | yes | yes | yes (Python `requests`, header auth) | no (HTTP-only REST mode) | measured — reconstructed v1.1.1 state via API, wrote ledger/docs via Git Data + contents API, opened PR #22, dispatched smoke on main; standard HTTP_ONLY probe NOT run → not verified |
+| Qwen | yes | yes | yes | unconfirmed | partial — observed execution: multi-PR orchestration + probe repo + correct sequencing; INTERRUPTED by credit exhaustion; harness mode unconfirmed; standard HTTP_ONLY probe NOT run |
 
 Rule: do not guess a harness's tool names. List its real tools first, then fill its row.
 
