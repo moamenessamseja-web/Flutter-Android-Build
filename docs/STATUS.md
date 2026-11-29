@@ -1,4 +1,4 @@
-# STATUS — where the gateway stands (2026-11-28)
+# STATUS — where the gateway stands (2026-11-29)
 
 **Read this first if you are a new conversation (any Claude model) asked to continue or maintain this gateway.**
 The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agents working on *other* repositories are in `.agent/README.md`.
@@ -6,7 +6,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 ## What exists (three repositories, all public, owner `moamenessamseja-web`)
 | Repository | Role | Version / state |
 |---|---|---|
-| `Flutter-Android-Build` (this one) | the gateway: reusable build workflow, PR method check, three skills, agent entry point, scripts | **current tag `v1.1.0`** (callers in the template and the ready file use it); `v1.0.0` is still used by addadi and works unchanged |
+| `Flutter-Android-Build` (this one) | the gateway: reusable build workflow, PR method check, three skills, agent entry point, scripts | **current tag `v1.1.1`** (tag = main HEAD `afbe856`, Release published; template caller pin PR #7 and ready-file pin branch prepared, awaiting owner merge — see ledger); `v1.0.0` is still used by addadi and works unchanged |
 | `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md` | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its caller pins gateway `v1.1.0`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
 | `addadi` | the first real app (Ɛaddady / عَدّادي): reference implementation of everything | Phase 1 + 2 finished, merged, tag `phase2-paused-2026-11-16`, last code commit `5520f0b`, installed and approved by the owner |
 
@@ -27,6 +27,55 @@ Verified on GitHub Actions: the reusable workflow (debug/release, scaffold gener
 
 ## Rules that proved themselves
 Fix the signals before adding enforcement; every claim states its evidence level (read < sanity < CI < artifact < device); dry-run native-injection scripts on a mock project before CI; keep logic pure and behind interfaces so it can be tested without a device; never merge unasked; never put a token anywhere but a transient header.
+
+## Completion ledger — v1.1.1 wave (resume point, 2026-11-29)
+
+Reconstructed by the resume agent (GLM, **HTTP-only REST mode** — Python `requests` sandbox, no bash/git) after the Qwen session died mid-work from credit exhaustion. Remote state is the only truth; every line was re-verified through the API on 2026-11-29 ~03:15–03:35 UTC. The sandbox reset twice during reconstruction (reads only at those points — nothing lost); push-early discipline confirmed.
+
+### Work items (state | evidence | timestamp)
+| Item | State | Evidence | When |
+|---|---|---|---|
+| W1 C3+C4+D4 audit hardening (GW#16) | DONE | merged `e8294d2`; smoke run [46120691269](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46120691269) — all 7 jobs green incl. release path + Signing assertions | merge 2026-11-28T13:35:37Z |
+| W2 C6 script robustness (GW#18) | DONE | merged head `b57eaa6`; scratch tests **17/17 PASS** recorded in PR body; no CI at head (opened before D4 widened smoke paths) | merge 2026-11-28T13:35:44Z |
+| W3 D1a full transitive deps (GW#19) | DONE | merged `720c5d9`; smoke [46120996898](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46120996898) green; live `all:` annotation (27 packages) in zz-v111-probe run 46150530571 | merge 2026-11-28T13:31:42Z |
+| W4 D1b reusable lockfile (GW#20) | DONE | merged `a0d48fe`; smoke [46121079495] + drift [46121079540] green; `.github/workflows/lockfile.yml` on main (`workflow_call`, `contents: write`, refuses main) | merge 2026-11-28T13:36:08Z |
+| W5 D5 dependabot (GW#21) | DONE | merged `ec2c97b`; `.github/dependabot.yml` on main (github-actions, monthly, grouped); config-only; Dependabot update run [46150450501] green on main | merge 2026-11-28T13:36:15Z |
+| W6 B1 flutter_lints (TPL#6) | PARTIAL — owner merge pending | head `a307181`: `dart:io` removed, `library;` added, `flutter_lints 6.0.0` + `analysis_options.yaml` committed; android GREEN run [46149998416]; method RED **expected** (v1.1.0 pin); enforcement proof reused RED run [46120936424] (unused_import fatal) | verified 2026-11-29 |
+| W7 tag v1.1.1 | DONE | tag = main HEAD `afbe856` (compare identical, ahead 0); GitHub Release published | 2026-11-28 |
+| W7 one-app-first probe | DONE | zz-v111-probe PR#1 head `6836509`, run [46150530571] android+method GREEN, method **bootstrap notice** (C1 live) | 2026-11-28T13:37Z |
+| W7 template pin v1.1.1 (TPL#7) | PARTIAL — owner merge pending | head `8fc776e`, run [46150592536] ALL GREEN incl. method bootstrap notice | verified 2026-11-29 |
+| W7 gateway ready-file pin | PARTIAL — PR not opened | branch `agent/pin-v111-template-copy` @ `65ef773` (orphan push, +3-3 pin bump). **BLOCKED**: drift-check diffs against template **main**, which still pins v1.1.0 until TPL#7 merges. Open PR only AFTER owner merges TPL#7 | verified 2026-11-29 |
+| W7 D1b executable acceptance | DONE (probe) | zz-lock-probe: dispatch run [46150685505] SUCCESS → bot commit `4b184e0` (github-actions[bot], `chore(ci): commit pubspec.lock`); main-refusal guard run [46150687874] FAILED "refuses to run on main"; build at bot HEAD run [46150925896] android GREEN (method RED expected, v1.1.0 probe caller); lock publicly readable **without auth** (API 200, 5721 bytes) | verified 2026-11-29 |
+| W7 template dispatcher (TPL#8) | PARTIAL — owner merge pending | head `4a83ae8`, dispatcher `@v1.1.1` (`workflow_dispatch`, `contents: write`); android GREEN run [46150598130], method RED expected | verified 2026-11-29 |
+| W8 hygiene + docs | PARTIAL | GW merged branches already deleted; TPL branches kept until merges; zz-c1-probe 3 PRs closed, repo NOT archived (owner); probe evidence snapshotted below; BACKLOG/JOURNEY/harness updates in this PR | 2026-11-29 |
+| W9 owner briefs | DONE (prepared) | D3/D2/D6 briefs in the session report; decisions remain with the owner | 2026-11-29 |
+
+### Probe evidence snapshots
+**zz-c1-probe (C1 three-case, 2026-11-28):** fresh→GREEN PR#1 head `62c2061` run 46120507349; vague→RED PR#2 head `36d214e` run 46120630886 (`ERROR: implementation.md item uses a non-standard status: | probe item | Done |`); memory-deletion→RED PR#3 head `f4c6396` run 46120667247 (`agent memory deleted in this PR (.agent/IMPLEMENTATION_STATE.md present in base, absent in head)`). A twin run 46120667922 at the same head took the bootstrap path (notice) — recorded honestly; the deletion guard fired in 46120667247. All 3 PRs closed unmerged; repo awaiting OWNER archive (never delete).
+
+**zz-v111-probe (rollout acceptance):** PR#1 head `6836509`, run 46150530571 — android GREEN (`APK ready` com.moamen.app_template, 42M, analyze=ran tests=ran, signer `13696660…`), method GREEN with bootstrap notice; `Resolved dependencies` lists all 27 transitive packages (D1a live).
+
+**zz-lock-probe (D1b acceptance):** PR#1 merged (dispatcher setup; its build 46150645792 method RED expected at v1.1.0). Branch dispatch 46150685505 SUCCESS → bot lock commit `4b184e0` at PR#2 HEAD; main dispatch 46150687874 refused (guard); build 46150925896 android GREEN at bot HEAD. Pub cache: workflow uses `subosito/flutter-action@v2` `pub-cache: true`, default key `flutter-pub-:os:-:channel:-:version:-:arch:-:hash:` (read-level evidence; exact `:hash:` source not log-verified — blob hosts blocked in this sandbox).
+
+### Reconstruction notes (R1–R15)
+- All gateway PRs #13–#21 MERGED (`merged_by` `moamenessamseja-web` — owner login; the agent PAT shares it). Template #5 merged; #6/#7/#8 open.
+- Orphan branch (R3): gateway `agent/pin-v111-template-copy` — pushed without PR by the dead session; it is the prepared ready-file pin, kept deliberately (see W7).
+- New probes (R13): zz-v111-probe, zz-lock-probe — live; owner archives after review.
+- Docs (R14) were stale (tag v1.1.0, no ledger, harness rows empty) — corrected in this PR.
+- Orphaned runs (R15): zz-lock-probe 46150638757 cancelled (push main), 46150645792 failure (expected). Noted, not chased.
+
+### Resume-agent session actions (2026-11-29, GLM HTTP-only)
+- Reconstructed R1–R15 via API; wrote this ledger + probe snapshots; updated BACKLOG (done-with-evidence), JOURNEY (§6 handoff), harness §7 (Qwen partial + GLM measured rows). PR [#22](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/22), branch `agent/v111-wave-ledger`, commits `9d37b50` (ledger) · `9779140` (BACKLOG) · `0117bef` (JOURNEY) · `f754b70` (harness).
+- Dispatched **Smoke test on main** to certify the integrated tag content (GW#18 scripts had merged without a CI signal): run [46220468756](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/46220468756) at head `afbe856` (= tag v1.1.1) — **all 7 jobs GREEN** incl. Release path + Signing assertions. No new proof cycles burned elsewhere (B1 reused RED 46120936424).
+- Sandbox reset three times this session; every step was pushed before the next — nothing lost.
+- **Not done (owner-gated):** TPL#6/#7/#8 merges; gateway ready-file PR (branch prepared, drift needs template main pinned first); probe archiving; D3/D2/D6 decisions.
+
+### Exact resume points (if this session dies)
+1. **OWNER**: merge TPL#6 → TPL#7 → TPL#8 (template-main rule; order recommended in TPL#7 body).
+2. **THEN agent**: open PR from existing gateway branch `agent/pin-v111-template-copy` (ready-file pin v1.1.1) → drift-check must be GREEN (template main now v1.1.1) → merge. Never widen the drift allowlist. (Ledger/docs PR #22 already merged to main.)
+3. **THEN agent**: delete merged branches (TPL `agent/flutter-lints`, `agent/pin-v111`, `agent/lockfile-dispatcher`; GW `agent/pin-v111-template-copy`).
+4. **OWNER**: archive zz-c1-probe, zz-v111-probe, zz-lock-probe (never delete).
+5. **OWNER decisions**: D3 branch protection taps, D2 release signing, D6 per-ABI (briefs in the session report).
 
 ## Housekeeping evidence (2026-11-28)
 - A1: deleted the 12 gateway and 4 template merged branches after re-checking each head against a merged PR through the API; both repos now have only `main`.
