@@ -1,4 +1,4 @@
-# JOURNEY — how the gateway came to be (2026-11-06 .. 2026-11-19)
+# JOURNEY — how the gateway came to be (2026-11-06 .. 2026-11-29)
 
 Written for a new conversation that did not live it. Dates are when the work happened; PR/commit numbers are real (public repositories).
 
@@ -36,3 +36,15 @@ Claude Opus reviewed the first design and proposed the ordering "fix the sensors
 
 ## 5. Refinement session (2026-11-28)
 Owner commissioned the master work order after a full review. Housekeeping first: merged branches deleted only after API re-verification; `zz-tpl-e2e` evidence snapshotted before archiving. Owner decisions: archive `zz-tpl-e2e` (agent authorized to execute); defer real release signing (D2) and branch protection (D3); keep one fat APK artifact (D6). Losing a future production signing key would lose the app's Play identity forever, so D2 stays blocked until key location, backup and publisher decisions are explicit.
+
+
+## 6. The v1.1.1 wave and the credit-interruption handoff (2026-11-28/29)
+The owner commissioned a follow-up work order (C1–C7, D1a/D1b, D4, D5, B1). The executing session (Qwen 4 max) merged GW#13–#21, tagged `v1.1.1` (= main `afbe856`), published the Release, and ran the rollout probes — then **died mid-work from credit exhaustion**. Its local sandbox was lost; the remote became the only truth. A resume agent (GLM, HTTP-only REST mode) reconstructed state through the API before touching anything, and found the wave far more complete than the stale baseline claimed:
+
+- **Flake handling paid off:** GW#16's release job was RED at the old baseline (a Gradle *network* error). It was re-run (failed jobs only) and went green — smoke run 46120691269, all 7 jobs including Signing assertions — before merge. The error was a flake, not a defect; re-running failed jobs only saved a full cycle.
+- **Proof reuse, no wasted cycles:** B1's lint-enforcement proof reused the existing RED run 46120936424 (unused_import fatal) instead of burning a new proof commit. The cleanup commit `a307181` then went android-GREEN (46149998416).
+- **Tag contents:** `v1.1.1` contains every intended merge (compare tag...main identical, ahead 0). Tag immutability respected — nothing moved or recreated.
+- **Rollout acceptance:** zz-v111-probe built GREEN at the tag with the C1 bootstrap notice (run 46150530571); zz-lock-probe proved the D1b lockfile loop end to end (dispatch 46150685505 → bot commit `4b184e0`; main-refusal guard 46150687874; build at bot HEAD 46150925896 android GREEN; lock readable without auth).
+- **What the dead session left unfinished:** docs were stale (no ledger, harness rows empty, probes not snapshotted); the gateway ready-file pin was pushed as an orphan branch (`agent/pin-v111-template-copy`) with no PR — correctly, because drift-check diffs against template *main*, which still pins v1.1.0 until the owner merges TPL#7. Template PRs #6/#7/#8 await owner taps (template-main rule).
+
+**Lessons reinforced:** remote state is the only truth after a crash — verify every "next I will…" against a merged commit / tag ref / run conclusion, never a PR body's plan. Push the ledger after every step; the resume sandbox itself reset twice during reconstruction (reads only — nothing lost). Sequence matters: template pin first, ready-file second, or drift-check goes red on a real desync. The remaining work is owner-gated (merges, branch protection, signing, per-ABI), not agent-blocked.
