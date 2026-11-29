@@ -1,18 +1,28 @@
-# BACKLOG — what is left (priority order), 2026-11-28
+# BACKLOG — what is left (priority order), 2026-11-29
 
 Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
 
 ## Gateway
-1. [partial] **Reproducible dependencies without Flutter:** `v1.1.0` prints the resolved direct dependencies and platform implementations in every build (annotation `Resolved dependencies`). Not done: a workflow that opens a PR committing `pubspec.lock`, or uploading it as an artifact.
+1. [done] **Reproducible dependencies without Flutter (D1a+D1b):** `Resolved dependencies` now lists ALL transitive packages sorted `name@version` (GW#19, smoke 46120996898; live 27-package `all:` annotation in zz-v111-probe run 46150530571). Reusable `lockfile.yml` (`workflow_call`, `contents: write`, refuses main) commits `pubspec.lock` as github-actions[bot] (GW#20, smoke 46121079495 + drift 46121079540). Executable acceptance on zz-lock-probe: dispatch 46150685505 → bot commit `4b184e0`, main-refusal guard 46150687874, build at bot HEAD 46150925896 android GREEN, lock publicly readable without auth. Template dispatcher PR #8 awaits owner merge.
 2. [open] **Release signing with a private key:** design = secrets passed by name from the caller (`ANDROID_KEYSTORE_BASE64` ...), `fixed_debug_keystore: false`, a release workflow input. Needs the owner's decision on where the key lives and who may publish.
 3. [manual] `android_scaffold: never` without `android/` and an invalid pubspec name fail with clear errors; they cannot be tested inside the smoke test (a job that calls a reusable workflow cannot use `continue-on-error`). Option: a dedicated negative-test workflow that dispatches a run and asserts its failure through the API.
 4. [open] **Artifact and log download from environments that can reach the blob hosts** (`*.blob.core.windows.net`): not exercised; whether forwarding the `Authorization` header to the redirect breaks the download is unknown (see `.agent/HTTP_ONLY.md`). Measured 2026-11-27 in a sandbox with a domain allowlist: the artifact zip and job-log URLs redirect to a blocked host, so results there come only from check-run annotations.
-5. [open] **Other harnesses:** the rows for DSH BOX, MiniMax, Kimi, Qwen in `harness-tools.md` §7 are empty on purpose: fill them only after listing each harness's real tools.
+5. [partial] **Other harnesses (D7):** Qwen row filled (measured: multi-PR orchestration + probe + correct sequencing, INTERRUPTED by credit exhaustion, harness mode unconfirmed, standard probe NOT run → partial). GLM resume-agent row added (HTTP-only REST mode, measured). DSH BOX, MiniMax, Kimi still empty on purpose: fill only after listing each harness's real tools. Never mark a row verified without the standard probe.
 6. [open] **Flutter pin maintenance:** `3.47.9` is pinned in callers and the smoke test; the weekly `canary.yml` shows drift against the latest stable. Update through the upgrade process.
 7. [open] Make `method-check` friendlier for docs-only or tiny PRs if it becomes noisy (it requires `IMPLEMENTATION_STATE.md`, `HANDOFF.md`, `CHANGELOG.md` to change in every PR).
 8. [open] A guard for "PR closed but the branch keeps receiving commits": `gh_ci.sh wait` now prints a hint; a GitHub check or comment is not built.
-9. [open] `agent_audit.py` only flags double-angle-bracket upper-case placeholders: a bootstrap whose files still hold template text with ellipses or angle-bracket hints passes with 0 warnings (seen 2026-11-27 in the lab repository). Consider flagging them.
-10. [open] The template's own PRs always fail the `method / Agent memory audit` job (the template has no `.agent/` state by design); it failed on template PRs #2, #3 and #4, all merged because the job does not block the build and `main` is not protected. Skipping it when `.agent/IMPLEMENTATION_STATE.md` is absent would remove the noise, but it changes the caller every app copies: decide deliberately.
+9. [done] **Placeholder + secret audit hardening (C3+C4, GW#16):** any `<<…>>` (any case), list items ending `…`, table cells exactly `…` → WARN; secret regex widened (`gho_/ghu_/ghs_/ghr_`, PRIVATE KEY blocks, `xoxb-`, `ya29.`). Committed clean/vague/secret/placeholder fixtures + a seconds-long smoke job (run 46120691269, all 7 jobs green).
+10. [done] **Method-check bootstrap (C1, GW#14):** when `.agent/IMPLEMENTATION_STATE.md` is absent the audit takes the bootstrap path (notice, full audit skipped) instead of failing. Three-case acceptance on zz-c1-probe: fresh→GREEN (46120507349), vague→RED (46120630886), memory-deletion→RED (46120667247). Live: TPL#7 + zz-v111-probe method GREEN with bootstrap notice at v1.1.1.
+
+## v1.1.1 wave — closed with evidence (2026-11-28/29)
+C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fixtures/self-test (GW#16) · C5 lock guidance (GW#17) · C6 script robustness (GW#18, scratch 17/17) · D1a full deps (GW#19) · D1b lockfile workflow (GW#20) · D5 dependabot (GW#21) · C7 tag `v1.1.1` = main `afbe856` + Release + one-app-first probe (zz-v111-probe run 46150530571 GREEN). B1 flutter_lints (TPL#6) code+CI done, owner merge pending. Full ledger with run ids: `STATUS.md` → Completion ledger.
+
+## Owner decisions / taps still open
+- **D3 branch protection [OWNER taps]:** gateway `main` require PR + smoke checks (incl. signing assertions); template `main` require `android` (+ `method` now bootstrap-fixed). Brief prepared in the session report.
+- **D2 release signing [OWNER DECISION FIRST]:** Termux `keytool`, offline backup discipline, key-loss = permanent Play identity loss, secret names, `build_target: apk|aab`, `fixed_debug_keystore: false`, target `v1.2.0`. Wait for explicit choices.
+- **D6 per-ABI artifacts [OWNER]:** ~42MB fat zip vs ~18MB arm64-only; more artifacts/complexity. Implement only if chosen.
+- **Template merges [OWNER]:** TPL#6 → #7 → #8; then agent opens the gateway ready-file pin PR (branch `agent/pin-v111-template-copy` prepared; drift-check needs template main pinned first).
+- **Archive probes [OWNER]:** zz-c1-probe, zz-v111-probe, zz-lock-probe (never delete; evidence snapshotted in STATUS.md).
 
 ## Template (`Flutter-App-Template`)
 1. [manual] v2 is merged (PR #4, 2026-11-27) and was tested end to end: a repository created from it was renamed, built green in CI and the APK ran on the owner's phone (label and first screen). Not exercised on a device: the notifications and `SharedPreferences` APIs (recipes only, no code uses them). The throw-away repository `zz-tpl-e2e` must be archived, never deleted: its run 45966298363 is cited evidence in `docs/RECIPES.md`; key facts are snapshotted in `STATUS.md` (2026-11-28).
