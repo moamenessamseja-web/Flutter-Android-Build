@@ -15,14 +15,13 @@ Legend: [open] not started · [partial] some done · [manual] verified by hand, 
 10. [done] **Method-check bootstrap (C1, GW#14):** when `.agent/IMPLEMENTATION_STATE.md` is absent the audit takes the bootstrap path (notice, full audit skipped) instead of failing. Three-case acceptance on zz-c1-probe: fresh→GREEN (46120507349), vague→RED (46120630886), memory-deletion→RED (46120667247). Live: TPL#7 + zz-v111-probe method GREEN with bootstrap notice at v1.1.1.
 
 ## v1.1.1 wave — closed with evidence (2026-11-28/29)
-C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fixtures/self-test (GW#16) · C5 lock guidance (GW#17) · C6 script robustness (GW#18, scratch 17/17) · D1a full deps (GW#19) · D1b lockfile workflow (GW#20) · D5 dependabot (GW#21) · C7 tag `v1.1.1` = main `afbe856` + Release + one-app-first probe (zz-v111-probe run 46150530571 GREEN). B1 flutter_lints (TPL#6) code+CI done, owner merge pending. Full ledger with run ids: `STATUS.md` → Completion ledger.
+C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fixtures/self-test (GW#16) · C5 lock guidance (GW#17) · C6 script robustness (GW#18, scratch 17/17) · D1a full deps (GW#19) · D1b lockfile workflow (GW#20) · D5 dependabot (GW#21) · C7 tag `v1.1.1` = main `afbe856` + Release + one-app-first probe (zz-v111-probe run 46150530571 GREEN). B1 flutter_lints (TPL#6) merged `445f96b`. Rollout finalized: TPL#7 `e8107c4` + TPL#8 `8c8f4af` merged; ready-file PR #23 merged `54450d4` (drift GREEN 46230008742); D1b template-dispatcher acceptance 46230070669 → bot `e51564b`, guard 46230072961; both repos only `main`. Full ledger with run ids: `STATUS.md` → Completion ledger.
 
 ## Owner decisions / taps still open
 - **D3 branch protection [OWNER taps]:** gateway `main` require PR + smoke checks (incl. signing assertions); template `main` require `android` (+ `method` now bootstrap-fixed). Brief prepared in the session report.
 - **D2 release signing [OWNER DECISION FIRST]:** Termux `keytool`, offline backup discipline, key-loss = permanent Play identity loss, secret names, `build_target: apk|aab`, `fixed_debug_keystore: false`, target `v1.2.0`. Wait for explicit choices.
 - **D6 per-ABI artifacts [OWNER]:** ~42MB fat zip vs ~18MB arm64-only; more artifacts/complexity. Implement only if chosen.
-- **Template merges [OWNER]:** TPL#6 → #7 → #8; then agent opens the gateway ready-file pin PR (branch `agent/pin-v111-template-copy` prepared; drift-check needs template main pinned first).
-- **Archive probes [OWNER]:** zz-c1-probe, zz-v111-probe, zz-lock-probe (never delete; evidence snapshotted in STATUS.md).
+- **Archive probe [OWNER]:** `zz-v111-probe` still live (zz-c1-probe + zz-lock-probe already archived). Never delete; evidence snapshotted in STATUS.md.
 
 ## Template (`Flutter-App-Template`)
 1. [manual] v2 is merged (PR #4, 2026-11-27) and was tested end to end: a repository created from it was renamed, built green in CI and the APK ran on the owner's phone (label and first screen). Not exercised on a device: the notifications and `SharedPreferences` APIs (recipes only, no code uses them). The throw-away repository `zz-tpl-e2e` must be archived, never deleted: its run 45966298363 is cited evidence in `docs/RECIPES.md`; key facts are snapshotted in `STATUS.md` (2026-11-28).
