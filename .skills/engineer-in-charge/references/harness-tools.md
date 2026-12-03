@@ -68,6 +68,7 @@ A harness can run this method if it can do all three: **read files, write files,
 | Kimi | to be filled after inspecting its tools | | | | not inspected |
 | GLM (resume agent, this session) | yes | yes | yes (Python `requests`, header auth) | no (HTTP-only REST mode) | measured — reconstructed v1.1.1 state via API, wrote ledger/docs via Git Data + contents API, opened PR #22, dispatched smoke on main; standard HTTP_ONLY probe NOT run → not verified |
 | Qwen | yes | yes | yes | unconfirmed | partial — observed execution: multi-PR orchestration + probe repo + correct sequencing; INTERRUPTED by credit exhaustion; harness mode unconfirmed; standard HTTP_ONLY probe NOT run |
+| Dola (web; standard probe 2026-12-03) | yes (Read tool; raw GET) | yes (Write tool; Contents PUT + Git Data API) | yes (Python `urllib` / `curl`, Bearer header) | shell yes (Bash, `/bin/bash`); `git` 2.34.1 present but unused in this REST-only probe | measured — standard probe on a throwaway branch: orient (raw GET), branch, single-file Contents commit, multi-file Git Data commit, PR, green build, `APK ready` annotation read through the API; not device-tested |
 
 Rule: do not guess a harness's tool names. List its real tools first, then fill its row.
 
@@ -81,3 +82,13 @@ Measured while building the gateway, the template and the addadi app. These cost
 - **Tools that install fine:** `pip install --break-system-packages actionlint-py shellcheck-py zstandard`, `apt-get install jq`.
 - **Git over HTTPS:** pass the token as a transient header (`git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" ...`); never in a remote URL. `git push` without credentials fails, as it should.
 - **Memory (claude.ai project):** project memory files under `/projects/<id>/...` hold only what the owner stated; project files in `/mnt/project` are read-only copies.
+
+## 9. Measured facts of the Dola web sandbox (3 December 2026; re-measure if something behaves differently)
+Probe: standard HTTP_ONLY path on a throwaway branch of `Flutter-App-Template` (PR #10, closed unmerged; build run 47062439861 green; evidence kept in the branch). These facts are specific to this harness; the contract in section 7 stays harness-agnostic.
+- **Tools:** Bash tool on `/bin/bash`; file Read/Write tools; `present_files` for delivery; HTTP through Python 3.12 `urllib` and `/usr/bin/curl`; no `gh` CLI in the sandbox.
+- **Versions:** `git` 2.34.1 present; no Flutter/Dart SDK locally (compilation happens in GitHub Actions, per the CI-only decision).
+- **Network:** `api.github.com` 200 with the Bearer header; `raw.githubusercontent.com` and `codeload.github.com` reachable (301 redirects).
+- **Token handling:** read from the environment (`GH_TOKEN`), sent only as a transient `Authorization: Bearer` header; never written to a file, commit message, or log; the probe diffs were scanned for token prefixes (zero hits).
+- **Auth limitation measured:** a fine-grained PAT restricted to selected repositories returns `403 Resource not accessible by personal access token` on Contents and Git Data writes to a freshly generated repository until that repository is added to the token (or the token uses All repositories). The `POST /generate` call itself still succeeded.
+- **Filesystem:** agent work under `.sessions/<id>/agents/<id>/`; final deliverables are written to the owner's project directory, not the scratch workspace.
+- **Result levels:** this probe = REST calls + CI green (build + tests + analyze + fixed signer); no device install, so it stops at Artifact inspected level per the verification ladder.
