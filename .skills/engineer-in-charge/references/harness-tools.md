@@ -64,7 +64,7 @@ A harness can run this method if it can do all three: **read files, write files,
 |---|---|---|---|---|---|
 | Claude (tool map in section 1) | yes | yes | yes (`curl` in bash) | yes | confirmed |
 | DSH BOX | to be filled after inspecting its tools | | | | not inspected |
-| MiniMax | to be filled after inspecting its tools | | | | not inspected |
+| MiniMax (MCode sandbox) | yes | yes | yes (`curl` / REST with a bearer token) | yes (`bash`, `git` 2.x) | measured - 2026-12-04: cloned both owner repositories with the owner's token through a transient header, opened two pull requests, ran the gateway self-test locally (31 checks) and drove the CI; no Flutter SDK in the sandbox, so the APK was verified in CI only; not device-tested |
 | Kimi | to be filled after inspecting its tools | | | | not inspected |
 | GLM (resume agent, this session) | yes | yes | yes (Python `requests`, header auth) | no (HTTP-only REST mode) | measured — reconstructed v1.1.1 state via API, wrote ledger/docs via Git Data + contents API, opened PR #22, dispatched smoke on main; standard HTTP_ONLY probe NOT run → not verified |
 | Qwen | yes | yes | yes | unconfirmed | partial — observed execution: multi-PR orchestration + probe repo + correct sequencing; INTERRUPTED by credit exhaustion; harness mode unconfirmed; standard HTTP_ONLY probe NOT run |

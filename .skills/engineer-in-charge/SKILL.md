@@ -62,6 +62,7 @@ bannered, never deleted).
   report — it fails unless the state/handoff/changelog (and inventory) changed in a commit this session, the tree is clean, HEAD is pushed, and the
   state file has an entry dated today. If budget runs low, do the handoff *now* (docs-only commits to a feature branch cost nothing) and continue after.
 - **Audit:** `python3 scripts/agent_audit.py` flags missing files, secrets, stale docs, bloated state, un-bannered archives, vague statuses.
+- **Several agents at once?** The memory folder is not enough: add the execution layer (`.ops/`: plan, task cards, generated ledger, seat registry, frozen paths) from the `agent-orchestration` skill. One card = one PR = one free session, and the CI enforces the lane, so two agents cannot write incompatible features.
 - **Statuses** (only these): Verified complete · Implemented, not yet verified · Partially implemented · Not started · Blocked · Deferred by product decision.
 
 ## 4. The work loop (one concern at a time)

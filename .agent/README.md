@@ -33,6 +33,7 @@ Notes on `flutter-ci-engineering`: its `references/manager-assistant.md` contain
 | `.agent/` file templates (single source of truth) | `.skills/engineer-in-charge/assets/agent-templates/` |
 | Start/stop gates, audit, loop guard, CI helper | `.skills/engineer-in-charge/scripts/` and `.skills/flutter-ci-engineering/scripts/` |
 | Reusable Flutter Android build | `.github/workflows/flutter-android-build.yml` |
+| Ops contract gate + execution ledger (reusable) | `.github/workflows/ops-gate.yml`, `.github/workflows/ops-ledger.yml` |
 | Workflow self-test (builds `fixtures/smoke_app`) | `.github/workflows/smoke-test.yml` |
 | Snippet to put in a target repo so agents find this gateway | `.agent/TARGET_REPO_AGENTS.md` |
 | Idea -> new repo -> green build -> report (the recipe) | `.agent/RUN.md` |
