@@ -1,0 +1,85 @@
+# Reusable workflow: regenerate the ops LEDGER (the execution order) and commit it.
+#   uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.2.0
+# The ledger is written by CI only: it is a materialized view of the task cards.
+# It refuses to push to a pull_request ref and never pushes to another branch.
+name: Ops ledger
+
+on:
+  workflow_call:
+    inputs:
+      gateway_ref:
+        description: "Gateway ref to fetch the ops scripts from. Pin it to the same ref you call this workflow with."
+        required: false
+        type: string
+        default: "main"
+      ops_dir:
+        description: "Directory holding the ops layer (PLAN, tasks, LEDGER)."
+        required: false
+        type: string
+        default: ".ops"
+      commit:
+        description: "Commit the regenerated ledger (false = check only)."
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      ops_dir:
+        description: "Directory holding the ops layer."
+        required: false
+        type: string
+        default: ".ops"
+
+permissions:
+  contents: write
+
+jobs:
+  ledger:
+    name: Regenerate the ops ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Fetch the gateway ops scripts
+        env:
+          GATEWAY_REF: ${{ inputs.gateway_ref }}
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/$GATEWAY_REF"
+          mkdir -p "$RUNNER_TEMP/ops"
+          for f in ops_common.py ops_ledger.py; do
+            curl -fsSL "$base/.skills/agent-orchestration/scripts/$f" -o "$RUNNER_TEMP/ops/$f"
+          done
+
+      - name: Regenerate the ledger
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/ops/ops_ledger.py" --repo . --ops-dir "${{ inputs.ops_dir }}" --write
+          {
+            echo "### Ops ledger"
+            echo '```'
+            cat "${{ inputs.ops_dir }}/LEDGER.md"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the ledger
+        if: ${{ inputs.commit == true }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/pull/*) echo "pull_request ref: report only, no push"; exit 0 ;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${{ inputs.ops_dir }}/LEDGER.md"
+          if git diff --cached --quiet; then
+            echo "ledger unchanged; nothing to commit"
+            exit 0
+          fi
+          git commit -m "chore(ops): regenerate the ledger"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          echo "::notice title=Ledger committed::branch=$GITHUB_REF_NAME commit=$(git rev-parse HEAD)"

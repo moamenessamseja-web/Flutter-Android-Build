@@ -1,0 +1,106 @@
+# Reusable workflow: enforce the ops task contract on a Pull Request.
+#   uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.2.0
+# Checks: a task id is identified, every changed file is inside the lane of that card,
+# no frozen path was touched, the card was updated in the same PR, and the card state is valid.
+# Without .ops/tasks/*.md the gate is inactive (a fresh repository).
+name: Ops gate
+
+on:
+  workflow_call:
+    inputs:
+      gateway_ref:
+        description: "Gateway ref to fetch the ops scripts from. Pin it to the same ref you call this workflow with."
+        required: false
+        type: string
+        default: "main"
+      ops_dir:
+        description: "Directory holding the ops layer (PLAN, tasks, LEDGER)."
+        required: false
+        type: string
+        default: ".ops"
+      task:
+        description: "Task id to check (T-xx). Empty = read it from the PR body or the branch name."
+        required: false
+        type: string
+        default: ""
+      fail_on_warning:
+        description: "Treat gate warnings as errors too."
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Task id to check (T-xx)."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Ops contract gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the gateway ops scripts
+        env:
+          GATEWAY_REF: ${{ inputs.gateway_ref }}
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/$GATEWAY_REF"
+          mkdir -p "$RUNNER_TEMP/ops"
+          for f in ops_common.py ops_gate.py; do
+            curl -fsSL "$base/.skills/agent-orchestration/scripts/$f" -o "$RUNNER_TEMP/ops/$f"
+          done
+
+      - name: Save the PR body
+        run: |
+          python3 - <<'PYBODY'
+          import json, os, pathlib
+          body = ""
+          event = os.environ.get("GITHUB_EVENT_PATH", "")
+          if event and pathlib.Path(event).is_file():
+              try:
+                  data = json.loads(pathlib.Path(event).read_text(encoding="utf-8"))
+                  body = (data.get("pull_request") or {}).get("body") or ""
+              except Exception:
+                  body = ""
+          out = pathlib.Path(os.environ.get("RUNNER_TEMP", ".")) / "pr_body.md"
+          out.write_text(body, encoding="utf-8")
+          print("PR body bytes:", len(body))
+          PYBODY
+
+      - name: Run the gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OPS_TASK: ${{ inputs.task }}
+        run: |
+          set +e
+          python3 "$RUNNER_TEMP/ops/ops_gate.py" --repo . --ops-dir "${{ inputs.ops_dir }}" \
+            --base "${BASE_SHA:-}" --head "${HEAD_SHA:-}" --pr-body-file "$RUNNER_TEMP/pr_body.md" \
+            > "$RUNNER_TEMP/gate.txt" 2>&1
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/gate.txt"
+          {
+            echo "### Ops contract gate"
+            echo '```'
+            cat "$RUNNER_TEMP/gate.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then exit 1; fi
+          if [ "${{ inputs.fail_on_warning }}" = "true" ] && grep -q "^- WARN:" "$RUNNER_TEMP/gate.txt"; then exit 1; fi
+
+      - name: Write the report file
+        if: always()
+        run: |
+          test -f "$RUNNER_TEMP/gate.txt" && cp "$RUNNER_TEMP/gate.txt" ops_gate_report.md || true

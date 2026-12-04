@@ -1,0 +1,6 @@
+# Frozen paths: no task PR may touch these. One glob per line.
+# The spine and the contracts live here: changing them breaks the features that were
+# written against them. A change is a separate card that owns the path.
+lib/app/**
+lib/main.dart
+contracts/**

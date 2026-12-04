@@ -1,0 +1,25 @@
+# Self-test of the ops layer: ledger, gate, seat router and init.
+# It runs on every PR that touches the ops scripts or their fixture.
+name: Ops self-test
+
+on:
+  pull_request:
+    paths:
+      - ".skills/agent-orchestration/**"
+      - "fixtures/ops/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: Ops layer self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the self-test
+        run: bash fixtures/ops/run_tests.sh

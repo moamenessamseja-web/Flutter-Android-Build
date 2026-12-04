@@ -1,4 +1,4 @@
-# STATUS — where the gateway stands (2026-11-29)
+# STATUS — where the gateway stands (2026-12-04)
 
 **Read this first if you are a new conversation (any Claude model) asked to continue or maintain this gateway.**
 The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agents working on *other* repositories are in `.agent/README.md`.
@@ -9,6 +9,22 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 | `Flutter-Android-Build` (this one) | the gateway: reusable build workflow, PR method check, three skills, agent entry point, scripts | **current tag `v1.1.1`** (tag = main HEAD `afbe856`, Release published; template caller pin PR #7 and ready-file pin branch prepared, awaiting owner merge — see ledger); `v1.0.0` is still used by addadi and works unchanged |
 | `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md` | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its caller pins gateway `v1.1.1`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
 | `addadi` | the first real app (Ɛaddady / عَدّادي): reference implementation of everything | Phase 1 + 2 finished, merged, tag `phase2-paused-2026-11-16`, last code commit `5520f0b`, installed and approved by the owner |
+
+## Current wave — multi-seat orchestration layer (2026-12-04)
+
+**Why:** the owner runs several free AI agents (Sonnet 5.5, Qwen4Max, MiniMax M3, Dola, Grok, Gemini, DeepSeek, Manus, Accio, Kimi) from a phone and needs them to work on one Flutter project without losing work when a seat runs out of credits mid-task, and without two agents writing incompatible features. Three separate brain-storms (phases vs vertical slices vs cards) were reconciled into one design: cards own the work, the ledger owns the order, the CI owns the judgement, the owner owns the merge.
+
+**What this PR adds (gateway):**
+- `.skills/agent-orchestration/` — the protocol (`SKILL.md`), the seat registry (`assets/seats.json`: roles, fallback chains, measured or not), the templates (card, plan, frozen list, readme) and four scripts: `ops_ledger.py` (the queue from the cards), `ops_gate.py` (task id, lane, frozen paths, card update, state word), `seat_route.py` (failover: next seat + the exact line to paste + the resume instruction), `init_ops.py` (create `.ops/` in an app repo).
+- `.github/workflows/ops-gate.yml` and `ops-ledger.yml` — reusable workflows an app repository calls; `ops-selftest.yml` runs the layer on every PR that touches it.
+- `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): roles, coordination, the quota-death protocol, the daily loop.
+- `fixtures/ops/` — a fake app and the self-test (`bash fixtures/ops/run_tests.sh`).
+
+**Evidence:** the self-test reports **31 passed, 0 failed** locally (python 3.11). The same script runs in the `Ops self-test` workflow on the PR. The reusable workflows are exercised by the template PR (separate PR) that calls them.
+
+**Not verified:** no real app has run a card yet; the reusable workflows have not run from a second repository in this wave (the template PR is the proof); the gateway tag `v1.2.0` does not exist yet.
+
+**Resume point:** owner merges the gateway PR → tag `v1.2.0` → repoint the template caller from the PR branch to `v1.2.0` → run one real card end to end. The agent does not merge (repo rule).
 
 ## The owner and how they work (do not re-ask)
 Not a programmer; works from a phone with free GitHub accounts; speaks Arabic (Egyptian) with English technical terms; wants a green build, the **commit number**, and the APK from the run page to install by hand, then replies with feedback. Wants honesty (never "done" without evidence). The owner provides a GitHub token in the chat when work needs it (never store it anywhere; it is only used as a transient header). A family member once merged a PR by tapping the phone: before assuming who did something, check `merged_by` and the issue events through the API.

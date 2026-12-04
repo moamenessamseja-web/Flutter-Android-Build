@@ -1,6 +1,12 @@
-# BACKLOG — what is left (priority order), 2026-11-29
+# BACKLOG — what is left (priority order), 2026-12-04
 
 Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
+
+## Multi-seat orchestration layer (v1.2.0 wave, 2026-12-04)
+1. [partial] **Ops layer in the gateway (this PR):** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (31 checks, all green locally). Verified by the self-test only; the template side and a real app are the next proof.
+2. [open] **Tag and repoint:** after the gateway PR is merged, tag `v1.2.0` and repoint the template caller from the PR branch to the tag (the template pins a gateway tag by convention).
+3. [open] **First real card on a real app:** run one task card end to end in an app repo (architect seat writes the card, a worker seat executes it, the gate checks the lane, the ledger regenerates) and record the run ids here.
+4. [open] **Measure the unmeasured seats:** Grok, Gemini, DeepSeek, Luna 6, Manus, Accio and Kimi are in the chains but have no probe row yet. Probe = create a branch, commit one file, open a PR, green build. Until then the router warns before handing them a writing task.
 
 ## Gateway
 1. [done] **Reproducible dependencies without Flutter (D1a+D1b):** `Resolved dependencies` now lists ALL transitive packages sorted `name@version` (GW#19, smoke 46120996898; live 27-package `all:` annotation in zz-v111-probe run 46150530571). Reusable `lockfile.yml` (`workflow_call`, `contents: write`, refuses main) commits `pubspec.lock` as github-actions[bot] (GW#20, smoke 46121079495 + drift 46121079540). Executable acceptance on zz-lock-probe: dispatch 46150685505 → bot commit `4b184e0`, main-refusal guard 46150687874, build at bot HEAD 46150925896 android GREEN, lock publicly readable without auth. Template dispatcher PR #8 awaits owner merge.
