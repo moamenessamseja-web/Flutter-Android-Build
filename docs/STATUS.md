@@ -28,9 +28,11 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 - Negative proof: the template probe PR #12 (closed, branch deleted) touched a file outside the lane of T-01 and was **rejected**: `files outside the lane of T-01: docs/RECIPES.md`.
 - **Defect found by the merge and fixed:** the first ledger job tried to commit `LEDGER.md` to `main` and was rejected with `GH006: Protected branch update failed` — the owner repositories protect their default branch. The ledger is now published on its own branch (`ops-ledger`), one commit per run, never force-pushed; the cards stay the source of truth.
 
-**Not verified:** no real app has run a card yet (that is task T-02); the ledger branch has not been published by a real run yet (the fix is proven locally and by the self-test, the live run comes with the next merge to `main`).
+**Not verified:** no real app has run a card yet (that is task T-02) and the queue was never read on the owner's phone; everything above was verified from the CI side.
 
-**Resume point:** merge the gateway pull request that carries the ledger fix and the README refresh → the tag `v1.2.0` is already published from the same content → merge the template pull request that repoints the ops caller to `v1.2.0` and closes card T-01 → run one real card end to end. The agent does not merge (repo rule).
+**Wave closed (2026-12-04 15:04 UTC):** the owner merged the gateway PR #28 (`f779cc8d`) and the template PR #13 (`803ae46d`). The `main` tree now equals the `v1.2.0` tag tree (`f5efd3dae78c`), the template's `ops.yml` pins `@v1.2.0` in both `uses:` lines and both `gateway_ref` inputs, and the `Ops` job on the template's `main` is green: the ledger was regenerated and published on the `ops-ledger` branch (tip `daa79404`), now showing **T-01 done** and **T-02 READY**. Both merged branches were deleted; the gateway has only `main` again, the template keeps `ops-ledger` (generated) and the owner's `agent/dola-http-probe`.
+
+**Resume point:** run task T-02 end to end in a real app (architect card → worker seat → gate → merge → the ledger regenerates) and record the run ids here.
 
 ## The owner and how they work (do not re-ask)
 Not a programmer; works from a phone with free GitHub accounts; speaks Arabic (Egyptian) with English technical terms; wants a green build, the **commit number**, and the APK from the run page to install by hand, then replies with feedback. Wants honesty (never "done" without evidence). The owner provides a GitHub token in the chat when work needs it (never store it anywhere; it is only used as a transient header). A family member once merged a PR by tapping the phone: before assuming who did something, check `merged_by` and the issue events through the API.
