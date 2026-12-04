@@ -12,7 +12,8 @@
 
 - **PLAN.md** = خطة المعماري.
 - **tasks/T-xx.md** = البطاقة. البطاقة **هي** الطلب: مهمة واحدة = PR واحد = جلسة مجانية واحدة.
-- **LEDGER.md** = الطابور. **CI بيكتبه وحده**، انت ما بتكتبوش بيدك.
+- **LEDGER.md** = الطابور. **CI بيكتبه وحده**، انت ما بتكتبوش بيده.Branch واحد موجود بسبب إن الـ default branch محمي (protected) والـ CI مش قادر يدفع عليه (`GH006`) - فالـ ledger بينزل على فرع `ops-ledger` خاص بيه، ولينك واحد ثابت:
+  `https://raw.githubusercontent.com/<owner>/<app>/ops-ledger/.ops/LEDGER.md`
 - **frozen.txt** = المسارات المجمّدة (الـ spine والـ contracts) اللي محدش يمسّها غير بطاقة تملكها.
 - **seats.json** = مين يعمل إيه، ومن البديل لما حد يخلص رصيده.
 - **SEAT_FAILURES.log** = مين مات وإمتى وليه، عشان الراوتر يتخطاه.
@@ -77,7 +78,7 @@ python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py \
 
 ## 5. الحلقة اليومية (من التليفون)
 
-1. افتح `.ops/LEDGER.md` → جدول READY.
+1. افتح الـ ledger (الـ link الثابت فوق، أو `.ops/LEDGER.md` في الريبو) → جدول READY.
 2. شغّل الراوتر واختار المهمة → الصق السطر في تطبيق المقعد.
 3. المقعد بيشتغل، يعمل branch، يدفع، يفتح PR، ويحدّث بطاقته.
 4. الـ CI بيشوف: lane ✓ frozen ✓ البطاقة ✓ البناء أخضر ✓ → الـ LEDGER اتولّد تاني.
@@ -138,3 +139,6 @@ When a seat runs out of credits mid-task, nothing is lost: the branch holds the 
 exact line to paste plus the resume instruction.
 
 Full protocol: `.skills/agent-orchestration/SKILL.md`.
+
+Released as `v1.2.0` (the gateway). The ops caller in the app repository pins that tag: `uses: .../ops-gate.yml@v1.2.0`
+and its `gateway_ref` input move together.

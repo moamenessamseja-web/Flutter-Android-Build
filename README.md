@@ -4,7 +4,8 @@
 One place that holds everything reusable for building Flutter/Android apps from a phone with free GitHub features and AI coding agents:
 
 - a **reusable GitHub Actions workflow** that builds an Android APK (`.github/workflows/flutter-android-build.yml`);
-- three **skills** for agents (`.skills/`): Engineering in Charge, Flutter CI, Design;
+- two more **reusable workflows** for apps that run several agents at once: `ops-gate.yml` (the task contract on a pull request) and `ops-ledger.yml` (the execution queue);
+- four **skills** for agents (`.skills/`): Engineering in Charge, Flutter CI, Design, Agent Orchestration;
 - the **agent entry point** (`AGENTS.md` -> `.agent/`) that tells any agent how to use the above on any repository.
 
 It contains no application code and no project state.
@@ -26,23 +27,30 @@ docs/
   STATUS.md                       where the gateway stands, how to start in a new conversation (read first when maintaining)
   JOURNEY.md                      how it came to be: stages, decisions, mistakes
   BACKLOG.md                      what is left, in priority order
+  ORCHESTRATION.md                the multi-seat protocol for the owner (Arabic first): roles, coordination, what happens when a seat dies
 .skills/
   engineer-in-charge/             method, start/stop gates, scripts (gh_ci.sh, pure_dart_tests.py, setup_sandbox.sh ...), the .agent/ templates (assets/agent-templates/), references/harness-tools.md (incl. measured sandbox facts)
   flutter-ci-engineering/         Flutter + GitHub Actions workflow, CI scripts, lessons
   design/                         product design skill, references/templates + DESIGN.md (shared Flutter/Android baseline)
+  agent-orchestration/            several agents on one project: the seat registry, the task cards, the ledger, the contract gate, the failover router
 .github/workflows/
   flutter-android-build.yml       THE reusable workflow (workflow_call)
   method-check.yml                reusable PR check: .agent/ memory audit + handoff docs updated in the PR
   smoke-test.yml                  self-test: builds fixtures/smoke_app through the reusable workflow
+  ops-gate.yml                    reusable PR check: the task contract (a task id, a lane, no frozen path, the card updated)
+  ops-ledger.yml                  reusable workflow: regenerates the execution queue and publishes it on the ops-ledger branch
+  ops-selftest.yml                self-test: runs the ops layer (31 checks) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
+fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
 ```
 
-## 4. The three skills
+## 4. The four skills
 | Skill | Use it for | Start with |
 |---|---|---|
 | `engineer-in-charge` | Always first. How to orient in a repo, work in small verified steps, report honestly, stop loops. Holds the ten `.agent/` templates and the start/stop-gate scripts. | `.skills/engineer-in-charge/SKILL.md` |
 | `flutter-ci-engineering` | Flutter/Android built only on GitHub Actions: CI loop, APK comparison, dependency-drift diagnosis, lessons L1-L18. | `.skills/flutter-ci-engineering/SKILL.md` |
 | `design` | Product discovery, information architecture, visual hierarchy/language, composition, UX states, critique, and Flutter implementation. | `.skills/design/SKILL.md` -> `DESIGN.md` -> task-relevant references/templates |
+| `agent-orchestration` | **Several** agents (free accounts, different models, some without git or MCP) on one project: who does what, the task queue, the lane and frozen-path contract, and what happens when a seat runs out of credits mid-task. | `.skills/agent-orchestration/SKILL.md` |
 
 The skills were extracted from the uploaded archives without content changes. Differences from what was uploaded, and why:
 - The archives are named `engineer-in-charge` and `flutter-ci-engineering`; those real names are used for the folders.
@@ -76,9 +84,11 @@ curl -fsSL https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android
 ```
 The app repositories created from `Flutter-App-Template` already contain the same file; when the ready file changes, update the template's copy too.
 
+The ops caller (`.github/workflows/ops.yml`, section 9b) pins the same way: `@v1.2.0` today. Its `uses:` ref and its `gateway_ref` input move together.
+
 The caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
 
-**Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy).
+**Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy). The same chain applies to the ops caller (`ops.yml`: the `uses:` ref **and** the `gateway_ref` input).
 
 All inputs (defaults in brackets):
 
@@ -126,6 +136,22 @@ Agents work on a dedicated branch (e.g. `agent/<short-task>`), one concern per c
 ### 9a. Method check
 `method-check.yml` (called by the ready caller on pull requests, as a separate job so it never blocks the APK build) runs `engineer-in-charge/scripts/agent_audit.py` on the target repository and fails on: missing `.agent/` files, a secret-looking string in `.agent/`, a vague status ("Done", "works"...) on any `implementation.md` inventory row, or `IMPLEMENTATION_STATE.md` / `HANDOFF.md` / `CHANGELOG.md` not changed in the PR. Warnings are reported but not fatal (`fail_on_warning: true` makes them fatal). The audit script is fetched from this repository at `gateway_ref` (default `main`); pin it to the same ref as the caller's `uses:`. The free-text "Verification log" at the end of `implementation.md` is deliberately not subject to the status check. Pushes to `main` are not checked: a repository created from the template has no `.agent/` state until the agent runs `init_agent.py`.
 
+### 9b. Ops gate and ledger (several agents on one project)
+`ops-gate.yml` and `ops-ledger.yml` are reusable workflows for a repository where **several** agents work on the same app (the `agent-orchestration` skill). The app keeps the state in `.ops/`; this repository keeps the scripts.
+
+**The gate** (called on pull requests, as its own job) enforces the task contract and fails the pull request when any of these is broken:
+- no task id: the body needs `Ops-Task: T-xx`, or the branch must be `agent/<seat>/<T-xx>`;
+- a file outside the **lane** of the card (the only files that task may write) - this is what keeps two agents from writing incompatible features;
+- a **frozen path** was touched (`.ops/frozen.txt`: the spine and the contracts);
+- the card itself was not updated in the same pull request (state, seat, resume_hint, ci);
+- the state word is not one of `todo`, `ready`, `in_progress`, `blocked`, `done`, `abandoned`, or the card says `done` without a green CI.
+
+**The ledger** is the execution order, computed from the front-matter of the cards: READY / IN PROGRESS / WAITING / BLOCKED / DONE. The **default branch is protected**, so CI cannot push it there (GitHub answers `GH006`); the ledger is therefore published on its own branch, `ops-ledger`, and shown in the run summary. One saved link for the owner:
+```
+https://raw.githubusercontent.com/<owner>/<app>/ops-ledger/.ops/LEDGER.md
+```
+The cards stay the only source of truth; the ledger branch holds a generated copy (one commit per run, never force-pushed). The scripts are `agent-orchestration/scripts/ops_ledger.py`, `ops_gate.py`, `seat_route.py` and `init_ops.py`; `fixtures/ops/run_tests.sh` is their self-test (31 checks, run by `ops-selftest.yml` on every pull request that touches the layer).
+
 ## 10. Permissions and secrets
 See `.agent/ACCESS.md`. In short:
 - Agent token (fine-grained PAT, or whatever the agent platform stores as `AGENT_CLOUD_SONNET`): Contents RW, Pull requests RW, Actions RW, Metadata R on the target repos. An Actions secret is only visible to workflow runs, not to an external agent.
@@ -157,8 +183,8 @@ curl -sL -o logs.zip -H "Authorization: Bearer $GH_TOKEN" "https://api.github.co
 | PR opened by an agent did not start CI | PR was created with `GITHUB_TOKEN`; create it with the agent's PAT |
 
 ## 12. Extending the gateway
-- **New skill:** add `.skills/<name>/SKILL.md` (frontmatter `name`, `description`), keep its files together, add one row to the table in `.agent/README.md` and section 4 here.
-- **New workflow** (e.g. app bundle, signing): add `.github/workflows/<name>.yml` with `on: workflow_call`, declare inputs/permissions explicitly, lint it, add a smoke job.
+- **New skill:** add `.skills/<name>/SKILL.md` (frontmatter `name`, `description`), keep its files together, and update **all** the places that enumerate the skills: section 1, the directory tree in section 3, the table in section 4, the table in `.agent/README.md`, and the count in the closing paragraph below. A skill the README does not mention does not exist for the next agent.
+- **New workflow** (e.g. app bundle, signing): add `.github/workflows/<name>.yml` with `on: workflow_call`, declare inputs/permissions explicitly, lint it, add a smoke job, and list it in the directory tree in section 3 and in the caller that uses it.
 - **Change the Android build:** edit the one workflow on a branch, then follow the upgrade process in section 7 (new tag, one app first). Run the smoke test (Actions -> "Smoke test" -> Run workflow) before relying on it.
 - Lessons that apply to all projects belong in the relevant skill (as the skills themselves ask); project facts belong in the target repo's `.agent/`.
 
@@ -179,6 +205,6 @@ Verified on GitHub Actions:
 
 - **Automated in `smoke-test.yml` (every PR touching workflows):** actionlint; pinned debug build; release build; `pre_build_command` (asserts it runs after the scaffold, in `working_directory`); `fixed_debug_keystore: false`; and assertions that debug and release are signed with the fixed key and that disabling it changes the signer. `canary.yml` builds the latest stable Flutter weekly (a red canary means Flutter drifted, not that the pipeline broke).
 - **Verified manually, not automated:** `android_scaffold: never` without `android/` fails with `android/ is missing and android_scaffold=never`; an invalid pubspec name (`My-App`) fails early with a clear error. They cannot be automated inside the smoke test because a job that calls a reusable workflow cannot use `continue-on-error`.
-- Not verified: installing the APK on a device (the owner does that), release signing with a private key, and apps with native plugins that need Android changes (use `pre_build_command`). Also not verified: downloading the artifact zip through the redirect (my sandbox cannot reach the blob host) and the unchanged bash/git path for the three skills' scripts beyond `init_agent.py`, `orient.sh`, `agent_audit.py` and `gh_ci.sh wait`.
+- Not verified: installing the APK on a device (the owner does that), release signing with a private key, and apps with native plugins that need Android changes (use `pre_build_command`). Also not verified: downloading the artifact zip through the redirect (my sandbox cannot reach the blob host) and the unchanged bash/git path for the four skills' scripts beyond `init_agent.py`, `orient.sh`, `agent_audit.py`, `gh_ci.sh wait` and the four ops scripts.
 
 Lessons from the real runs that are built into the workflow: `flutter create` generates an `analysis_options.yaml` referencing `flutter_lints` (analysis failed) and takes the project name from the directory; Gradle ignored the default debug keystore location; the Flutter SDK cache is about 1.6 GB and the Gradle cache about 1.3 GB per repository. GitHub announced that `ubuntu-latest` moves to Ubuntu 26 from 19 Oct 2026; Java is installed by the workflow, so this should be harmless.

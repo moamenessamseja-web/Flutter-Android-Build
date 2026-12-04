@@ -12,6 +12,9 @@ Goal: the new project feels like the old environment — same memory folder, sam
 - [ ] Repo exists (clone/init). Default branch protected by habit: work on a branch.
 - [ ] `python3 scripts/init_agent.py --project "<name>" --stack "<stack>" --repo .` then fill: BRIEF (verbatim), STATE (baseline SHA/date), DECISIONS (anything frozen already).
 - [ ] Tag the baseline: `git tag -a baseline-<date> <sha> -m "owner-designated start"`. Commit `docs: bootstrap .agent`.
+- [ ] Will **several** agents work on this project (free accounts, different models)? Then add the execution layer too:
+      `python3 <gateway>/.skills/agent-orchestration/scripts/init_ops.py --repo . --project "<name>"`, and call the gateway's `ops-gate.yml`
+      (task contract) and `ops-ledger.yml` (the queue) from the app's caller workflow. One card = one PR = one session.
 - [ ] Load the stack skill if one exists (Flutter/Android-by-CI: `flutter-ci-engineering`; Office files: the docx/xlsx/pptx skills; frontend: `frontend-design`). No skill? Create
       `.agent/ENGINEERING_RULES.md` §3 "Stack facts" as you verify them, with dates.
 

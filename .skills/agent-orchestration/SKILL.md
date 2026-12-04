@@ -12,8 +12,10 @@ possibly no git, possibly no MCP) work on the same repository. It is not a frame
 the repository is the bus, GitHub Actions is the judge, the owner is the router.
 
 ## 0. The 60-second start
-1. `python3 .skills/agent-orchestration/scripts/ops_ledger.py --repo .` - read the READY table of `.ops/LEDGER.md`.
-   That table is the whole queue. Never reconstruct it from memory.
+1. `python3 .skills/agent-orchestration/scripts/ops_ledger.py --repo .` - read the READY table of the ledger.
+   That table is the whole queue. Never reconstruct it from memory. In an app repository the file is `.ops/LEDGER.md`;
+   the CI publishes a fresh copy on the `ops-ledger` branch (`https://raw.githubusercontent.com/<owner>/<repo>/ops-ledger/.ops/LEDGER.md`)
+   because the default branch is protected and CI may not push to it.
 2. `python3 .skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07` - get the seat and the exact line to paste.
 3. The seat works, opens a PR, and updates its card inside that PR.
 4. CI checks the lane, the frozen paths and the card, then rebuilds the ledger.
@@ -50,7 +52,7 @@ first: create a branch, commit one file, open a PR.
 |---|---|---|
 | `PLAN.md` | architect | the wave, the task graph, the CI budget |
 | `tasks/T-xx.md` | architect, then the owner of the task | the card = the prompt = the PR = the session |
-| `LEDGER.md` | **CI only** | the queue: READY / IN PROGRESS / WAITING / BLOCKED / DONE |
+| `LEDGER.md` | **CI only** | the queue: READY / IN PROGRESS / WAITING / BLOCKED / DONE. Published on the `ops-ledger` branch (the default branch is protected) |
 | `seats.json` | owner | roles, chains, measured or not |
 | `frozen.txt` | owner | the spine and the contracts no task may touch |
 | `SEAT_FAILURES.log` | the router | who died, when, why - it drives the failover |
@@ -138,6 +140,12 @@ jobs:
     uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.2.0
 ```
 
+The `uses:` ref and the `gateway_ref` input move together, and both pin the same released gateway tag.
+
+**The default branch of the owner repositories is protected**: a CI push to `main` is rejected by GitHub with `GH006`. The ledger is
+therefore published on its own branch (`ops-ledger`) - one commit per run, never force-pushed - and shown in the run summary.
+The cards stay the source of truth; the ledger branch holds a generated copy.
+
 ## 9. What never happens
 - A seat merges. The owner merges.
 - A "phase" is sent to an agent.
@@ -145,6 +153,7 @@ jobs:
 - A feature is merged on a red build.
 - An agent rewrites the plan instead of reading the card.
 - The ledger is edited by a human.
+- CI pushes to the default branch (it is protected: `GH006`). The ledger goes to its own branch.
 
 ## 10. Owner summary (Arabic)
 
