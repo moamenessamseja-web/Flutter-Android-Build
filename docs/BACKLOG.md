@@ -3,7 +3,7 @@
 Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
 
 ## Multi-seat orchestration layer (v1.2.0 wave, 2026-12-04)
-1. [partial] **Ops layer in the gateway (this PR):** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (31 checks, all green locally). Verified by the self-test only; the template side and a real app are the next proof.
+1. [partial] **Ops layer in the gateway (this PR):** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (31 checks, all green locally; `Ops self-test` green on the gateway PR). Cross-repo: the template PR #11 runs the reusable gate green; the probe PR #12 (lane violation) was **rejected** by the gate and closed. Still missing: a real app running a real card.
 2. [open] **Tag and repoint:** after the gateway PR is merged, tag `v1.2.0` and repoint the template caller from the PR branch to the tag (the template pins a gateway tag by convention).
 3. [open] **First real card on a real app:** run one task card end to end in an app repo (architect seat writes the card, a worker seat executes it, the gate checks the lane, the ledger regenerates) and record the run ids here.
 4. [open] **Measure the unmeasured seats:** Grok, Gemini, DeepSeek, Luna 6, Manus, Accio and Kimi are in the chains but have no probe row yet. Probe = create a branch, commit one file, open a PR, green build. Until then the router warns before handing them a writing task.

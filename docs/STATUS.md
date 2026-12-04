@@ -20,7 +20,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 - `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): roles, coordination, the quota-death protocol, the daily loop.
 - `fixtures/ops/` — a fake app and the self-test (`bash fixtures/ops/run_tests.sh`).
 
-**Evidence:** the self-test reports **31 passed, 0 failed** locally (python 3.11). The same script runs in the `Ops self-test` workflow on the PR. The reusable workflows are exercised by the template PR (separate PR) that calls them.
+**Evidence:** the self-test reports **31 passed, 0 failed** locally (python 3.11) and the `Ops self-test` workflow on the gateway PR is **green**. Cross-repo proof on the template PR (Flutter-App-Template #11): the `Ops` job (the reusable `ops-gate.yml` called from a second repository) is **green**. Negative proof on the template probe PR #12 (closed, not merged, branch deleted): a pull request that touched `docs/RECIPES.md`, outside the lane of T-01, was **rejected** by the gate with the annotation `files outside the lane of T-01: docs/RECIPES.md`.
 
 **Not verified:** no real app has run a card yet; the reusable workflows have not run from a second repository in this wave (the template PR is the proof); the gateway tag `v1.2.0` does not exist yet.
 
