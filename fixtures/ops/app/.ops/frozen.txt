@@ -1,0 +1,4 @@
+# fixture frozen paths
+lib/app.dart
+lib/main.dart
+lib/app/**

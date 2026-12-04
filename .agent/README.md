@@ -23,6 +23,7 @@ Reusable engineering rules, skills and CI for all of the owner's repositories (m
 | `engineer-in-charge` | **Always, at the start of any task** on any code project; also when work loops, is unverified, or "looks done but doesn't work". | `SKILL.md` |
 | `flutter-ci-engineering` | Flutter/Android work where builds happen on GitHub Actions (no local SDK): APK builds, CI failures, black-screen/dependency drift, handoff/state files. | `SKILL.md` |
 | `design` | Product discovery, information architecture, visual hierarchy/language, component composition, UX flows/states, design critique, and Flutter UI implementation. | `SKILL.md` -> `DESIGN.md` -> task-relevant `references/` and `templates/` |
+| `agent-orchestration` | Running **several** agents (free accounts, different models, some without git or MCP) on one project: who does what, the task queue, the lane and frozen-path gate, and what happens when a seat runs out of credits mid-task. | `SKILL.md` |
 
 Notes on `flutter-ci-engineering`: its `references/manager-assistant.md` contains facts about one specific project (`manager-assistant-ready`); use it only for that repository. It uses the shared scripts in `engineer-in-charge/scripts/` (`gh_ci.sh`, gates). It assumes a caller workflow named `build-apk.yml` (see README "Connect another Flutter repository"). Read build results with `gh_ci.sh result <branch>`; the central workflow publishes annotations and artifacts, not releases.
 
@@ -36,6 +37,8 @@ Notes on `flutter-ci-engineering`: its `references/manager-assistant.md` contain
 | Snippet to put in a target repo so agents find this gateway | `.agent/TARGET_REPO_AGENTS.md` |
 | Idea -> new repo -> green build -> report (the recipe) | `.agent/RUN.md` |
 | Same, for harnesses with no bash/git (GitHub REST API only) | `.agent/HTTP_ONLY.md` |
+| Multi-seat orchestration: seats, task cards, ledger, contract gate, failover router | `.skills/agent-orchestration/` |
+| Owner-facing version of the orchestration protocol (Arabic + English) | `docs/ORCHESTRATION.md` |
 | Ready caller workflow to copy into an app repo | `.agent/templates/build-apk.yml` |
 | Template repository for new apps | https://github.com/moamenessamseja-web/Flutter-App-Template |
 | Authentication and access | `.agent/ACCESS.md` |
