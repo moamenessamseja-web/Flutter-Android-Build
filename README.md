@@ -1,5 +1,7 @@
 # Flutter-Android-Build — central engineering gateway
 
+[العربية](README.ar.md) · Human-facing files in this ecosystem are Arabic (`LANGUAGE_POLICY.md`).
+
 ## 1. What this repository is
 One place that holds everything reusable for building Flutter/Android apps from a phone with free GitHub features and AI coding agents:
 

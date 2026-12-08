@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+
+# Signing material and secrets: never commit these.
+*.jks
+*.keystore
+key.properties
+.env
+coverage/

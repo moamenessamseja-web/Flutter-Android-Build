@@ -15,7 +15,7 @@
 - **LEDGER.md** = الطابور. **CI بيكتبه وحده**، انت ما بتكتبوش بيده.Branch واحد موجود بسبب إن الـ default branch محمي (protected) والـ CI مش قادر يدفع عليه (`GH006`) - فالـ ledger بينزل على فرع `ops-ledger` خاص بيه، ولينك واحد ثابت:
   `https://raw.githubusercontent.com/<owner>/<app>/ops-ledger/.ops/LEDGER.md`
 - **frozen.txt** = المسارات المجمّدة (الـ spine والـ contracts) اللي محدش يمسّها غير بطاقة تملكها.
-- **seats.json** = مين يعمل إيه، ومن البديل لما حد يخلص رصيده.
+- **seats.json** = معرّفات المقاعد المجهولة بترتيب المحاولات؛ المالك وحده يعرف أي نموذج خلف كل معرّف.
 - **SEAT_FAILURES.log** = مين مات وإمتى وليه، عشان الراوتر يتخطاه.
 
 **مبدأ صارم**: ما فيش ايجنت يحكي لإيجنت. وانت تلصق سطر واحد بس في كل مرة.
@@ -30,7 +30,7 @@
 | **REGISTRAR** (مسجل) | CI | - | **LEDGER.md** بس | ما حدش تاني |
 | **OWNER** (انت) | تليفون | - | merge + قرارات الهوية والمفاتيح | ما تعملش Implementation بنفسك |
 
-الربط بالميول المتاحة عندك (في `seats.json`):
+الربط بالمقاعد المتاحة عندك (في `seats.json`):
 
 | الدور | السلسلة (الأول أولاً) |
 |---|---|
@@ -71,7 +71,7 @@
 **الأمر** (لما مقعد يموت):
 ```
 python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py \
-  --role worker --task T-07 --seat qwen4max --failure daily --record
+  --task T-07 --seat seatB --failure daily --record
 ```
 
 بيطبع: **المقعد الجاي + السطر الجاهز للصق + سطر الاستئناف**. الشغلPrevious موجود في آخر commit - مش هيتعاد.
@@ -93,7 +93,7 @@ python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py \
   PLAN.md                 # خطة الموجة (المعماري)
   tasks/T-xx.md           # البطاقة = الطلب = الـ PR = الجلسة
   LEDGER.md               # طابور التنفيذ (CI بس)
-  seats.json              # المقاعد والسلاسل
+  seats.json              # المقاعد المجهولة بترتيب التخطي
   frozen.txt              # المسارات المجمّدة
   SEAT_FAILURES.log       # مين مات وإمتى وليه
 ```
@@ -108,7 +108,7 @@ python3 <gateway>/.skills/agent-orchestration/scripts/ops_ledger.py --repo .
 python3 <gateway>/.skills/agent-orchestration/scripts/ops_ledger.py --repo . --write
 
 # الراوتر: اختار المقعد + اطبع السطر
-python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07
+python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --task T-07
 
 # ابدأ الطبقة في مشروع جديد
 python3 <gateway>/.skills/agent-orchestration/scripts/init_ops.py --repo . --project "App Name"
@@ -135,7 +135,7 @@ The card declares the lane (the only files it may write) and the frozen paths it
 collide and the features stay compatible.
 
 When a seat runs out of credits mid-task, nothing is lost: the branch holds the wip commits, the card holds the
-`resume_hint`, and `seat_route.py` picks the next seat in the chain (skipping the ones still cooling down) and prints the
+`resume_hint`, and `seat_route.py` picks the next seat in the registry order (skipping the ones still cooling down) and prints the
 exact line to paste plus the resume instruction.
 
 Full protocol: `.skills/agent-orchestration/SKILL.md`.
