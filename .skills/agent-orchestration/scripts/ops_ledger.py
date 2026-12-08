@@ -84,12 +84,12 @@ def render(state, ops_dir, rel_ops=None):
     out.append("## READY - next task to run")
     out.append("")
     if groups["ready"]:
-        out.append("| Task | Title | Tier | Seat | Lane | Depends on |")
-        out.append("|---|---|---|---|---|---|")
+        out.append("| Task | Title | Seat | Lane | Depends on |")
+        out.append("|---|---|---|---|---|")
         for row in groups["ready"]:
             c = row["card"]
-            out.append("| %s | %s | %s | %s | %s | %s |" % (
-                c["id"], c.get("title") or "-", c.get("tier") or "-", c.get("seat") or "any",
+            out.append("| %s | %s | %s | %s | %s |" % (
+                c["id"], c.get("title") or "-", c.get("seat") or "any",
                 _lane(c), ", ".join(as_list(c.get("depends_on"))) or "-"))
     else:
         out.append("_No task is ready. Every remaining task waits on another one._")
@@ -144,14 +144,24 @@ def render(state, ops_dir, rel_ops=None):
     out.append("")
     seats = state.get("seats")
     if seats:
-        out.append("## SEATS - failover chains")
-        out.append("")
-        out.append("| Role | Chain (first seat first) | Notes |")
-        out.append("|---|---|---|")
-        for role, spec in (seats.get("roles") or {}).items():
-            chain = ", ".join(spec.get("chain") or [])
-            out.append("| %s | %s | %s |" % (role, chain, (spec.get("note") or "-").replace("|", "/")))
-        out.append("")
+        seat_list = seats.get("seats")
+        if isinstance(seat_list, list) and seat_list:
+            out.append("## SEATS - failover order (anonymous ids)")
+            out.append("")
+            out.append(" -> ".join(str(s) for s in seat_list))
+            out.append("")
+            out.append("The owner keeps the seat-to-model mapping outside the repository.")
+            out.append("The router skips seats whose cooldown is open (SEAT_FAILURES.log).")
+            out.append("")
+        elif seats.get("roles"):
+            out.append("## SEATS - failover chains (legacy v1 registry)")
+            out.append("")
+            out.append("| Role | Chain (first seat first) | Notes |")
+            out.append("|---|---|---|")
+            for role, spec in (seats.get("roles") or {}).items():
+                chain = ", ".join(spec.get("chain") or [])
+                out.append("| %s | %s | %s |" % (role, chain, (spec.get("note") or "-").replace("|", "/")))
+            out.append("")
     failures = state.get("failures") or []
     if failures:
         out.append("## SEAT FAILURES (last 12)")
