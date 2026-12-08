@@ -1,37 +1,37 @@
-# .ops - the execution layer of this repository
+# .ops — طبقة التنفيذ في <project>
 
-This folder is the coordination layer for several agents working on the same app.
-There is no chat between the agents: **the repository is the bus**, the CI is the judge, and the owner is the router.
+هذا المجلد هو طبقة التنسيق لعدة وكلاء يعملون على التطبيق نفسه. لا دردشة بين الوكلاء: **المستودع هو الناقل**، والـCI هو الحكم، والمالك هو الموجّه.
 
-## What is inside
-| File | Who writes it | What it is |
+## ما بداخله
+| الملف | من يكتبه | ما هو |
 |---|---|---|
-| `PLAN.md` | the architect seat | the wave plan and the task graph |
-| `tasks/T-xx.md` | the architect seat | one card = one task = one PR = one free agent session |
-| `LEDGER.md` | **CI only** | the current queue: READY / IN PROGRESS / WAITING / BLOCKED / DONE. The CI publishes it on the `ops-ledger` branch, because the default branch is protected |
-| `seats.json` | the owner | which model plays which role and who takes over when a seat dies |
-| `frozen.txt` | the owner | paths that no task may touch (the spine and the contracts) |
-| `SEAT_FAILURES.log` | the router | which seat died, when and why (it drives the failover) |
+| `PLAN.md` | المقعد المعماري | خطة الموجة وشجرة المهام |
+| `tasks/T-xx.md` | المقعد المعماري | بطاقة = مهمة = PR = جلسة وكيل مجانية واحدة |
+| `LEDGER.md` | **CI وحده** | الطابور الحالي: READY / IN PROGRESS / WAITING / BLOCKED / DONE. ينشره CI على فرع `ops-ledger` لأن الفرع الافتراضي محمي |
+| `seats.json` | المالك | معرّفات مقاعد مجهولة (seatA، seatB، ...) بترتيب المحاولات. لا أسماء نماذج ولا قدرات ولا تصنيفات؛ جدول التطابق عند المالك خارج المستودع |
+| `frozen.txt` | المالك | مسارات لا تلمسها أي مهمة (العمود الفقري والعقود) |
+| `SEAT_FAILURES.log` | الموجّه | أي مقعد مات، متى ولماذا (يقود التخطي) |
 
-## The loop (from the phone)
-1. Open `LEDGER.md` and read the READY table. The CI publishes a fresh copy on the `ops-ledger` branch:
-   `https://raw.githubusercontent.com/<owner>/<repo>/ops-ledger/.ops/LEDGER.md` (one saved link).
-2. Pick the first task, run the seat router, and paste one line into that model:
-   `python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07`
-3. The seat works only inside its lane, pushes a branch, opens a PR and updates its card in that PR.
-4. CI checks the lane, the frozen paths and the card, then rebuilds the ledger.
-5. You merge with one tap. The next READY task appears.
+## الحلقة (من الهاتف)
+1. افتح `LEDGER.md` واقرأ جدول READY. ينشر CI نسخة حديثة على فرع `ops-ledger`:
+   `https://raw.githubusercontent.com/<owner>/<repo>/ops-ledger/.ops/LEDGER.md` (رابط واحد محفوظ).
+2. خذ أول مهمة، شغّل الراوتر، والصق السطر الذي يطبعه في المقعد المقترح:
+   `python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --task T-07`
+3. يعمل المقعد داخل الـlane فقط، يدفع فرعًا، يفتح PR ويسمّي بطاقته، ويحدّث واجهة بطاقته في نفس الـPR.
+4. يفحص CI الـlane والمسارات المجمّدة والبطاقة، ثم يعيد بناء الدفتر.
+5. تدمج أنت بضغطة واحدة. تظهر المهمة الجاهزة التالية.
 
-## When a seat dies in the middle of a task
-The card holds the resume point, so the work is not lost - only the session is.
+## عندما يموت مقعد في منتصف مهمة
+البطاقة تحمل نقطة الاستئناف، فالعمل لا يضيع — الجلسة فقط هي التي ضاعت:
 ```
-python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07 --seat qwen4max --failure daily --record
+python3 <gateway>/.skills/agent-orchestration/scripts/seat_route.py --task T-07 --seat seatB --failure daily --record
 ```
-It skips the dead seat, prints the next seat and the exact line to paste, and the resume instruction.
+يتخطى المقعد الميت، يطبع المقعد التالي والسطر المضبوط للصقه، وتعليمة الاستئناف.
 
-## Rules that keep the app consistent
-- One card = one PR = at most two CI cycles. Bigger work is split by the architect.
-- Lanes of parallel tasks must not overlap; the CI gate fails a PR that touches a file outside the lane.
-- Frozen paths and contracts are not touched by a task; changing them is a separate card.
-- Nobody merges: the CI is green and the acceptance criteria are checked first.
-- A card is never written by two agents at the same time; each agent owns one card file.
+## القواعد التي تحفظ اتساق التطبيق
+- بطاقة واحدة = PR واحد = دورتا CI كحد أقصى. العمل الأكبر يقسّمه المعماري.
+- مسارات المهام المتوازية لا تتداخل؛ بوابة CI تفشل أي PR يلمس ملفًا خارج الـlane.
+- المسارات المجمّدة والعقود لا تلمسها مهمة؛ تغييرها بطاقة مستقلة تملك المسار.
+- لا أحد يدمج قبل اخضرار CI والتحقق من معايير القبول.
+- البطاقة لا يكتبها وكيلان في وقت واحد؛ كل وكيل يملك ملف بطاقته.
+- نص البطاقات والملفات غير التقنية بالعربية (`LANGUAGE_POLICY.md`).
