@@ -1,6 +1,6 @@
 ---
 name: "agent-orchestration"
-description: "Run several free AI agents on one Flutter/Android project without losing work when a seat dies. Use when the owner asks to split work across models (Sonnet, Qwen, MiniMax, Dola, Grok, Gemini, DeepSeek, Manus, Kimi), to give an agent a task, to decide who does what, when an agent runs out of credits mid-task, when the APK features do not fit together, or when the owner wants a queue of ready tasks instead of chat. Covers the seat roles, the .ops/ layer (PLAN, task cards, LEDGER), the lane and frozen-path gate, and the failover router that picks the next seat and prints the exact prompt."
+description: "Run several free AI agents on one Flutter/Android project without losing work when a seat dies. Use when the owner asks to split work across multiple anonymous models, to give an agent a task, when an agent runs out of credits mid-task, or when the owner wants a queue of ready tasks instead of chat. Covers the anonymous seats, the .ops/ layer (PLAN, task cards, LEDGER), the lane and frozen-path gate, and the failover router."
 ---
 
 # Agent Orchestration
@@ -29,23 +29,10 @@ No `.ops/` yet? `python3 .skills/agent-orchestration/scripts/init_ops.py --repo 
 Agents never talk to each other. They exchange files inside one repository, and the owner pastes one line at a time.
 That is what makes the system survive a dead session: the work lives in the repository, not in a chat.
 
-## 2. The seats (roles)
-Roles are defined by capability, not by model brand. A seat that cannot push cannot own a writing task.
-
-| Role | Tier | Needs | Writes | Output |
-|---|---|---|---|---|
-| ARCHITECT | C | reading, long context | nothing | PLAN + task cards as text |
-| WORKER | A | bash + git + http | its lane only | branch, PR, card update |
-| REVIEWER | C | reading, a different model than the worker | nothing | APPROVE or REJECT with a reason |
-| REGISTRAR | - | CI | the ledger only | LEDGER.md |
-| OWNER | - | a phone | nothing | merges, decides identity and keys |
-
-Tiers: **A** = bash + git + write (opens a PR) · **B** = HTTP + token (writes through the REST API) · **C** = read only
-(the card is pasted into it). A seat without git is not broken - it is an architect or a reviewer.
-
-The concrete mapping for this owner lives in `.ops/seats.json` (copy of `assets/seats.json`): which model plays which
-role, the fallback chain, and whether the seat was ever measured. A seat that was never measured gets a probe task
-first: create a branch, commit one file, open a PR.
+## 2. The seats
+The seats are anonymous: seatA, seatB, seatC, ..., seatL.
+No model names, no capabilities, no tiers, no roles. The owner keeps the seat-to-model mapping privately in `.ops/seats.json` (copy of `assets/seats.json`). The registry order is the failover order.
+A seat that was never measured gets a probe task first: create a branch, commit one file, open a PR.
 
 ## 3. The artifacts (`.ops/`)
 | File | Writer | What it is |
