@@ -78,23 +78,27 @@ check_exit "gate reads the task id from the PR body" 0 "$PY" "$SCRIPTS/ops_gate.
 check_fails "gate fails on an unknown task" "has no card" "$PY" "$SCRIPTS/ops_gate.py" --repo "$APP" --task T-99 --files "lib/features/home/home.dart"
 check_exit "gate is inactive without cards" 0 "$PY" "$SCRIPTS/ops_gate.py" --repo "$WORK" --task T-02 --files "whatever.dart"
 
-echo "== seat router =="
+echo "== seat router (v2: anonymous seats) =="
 cp "$ROOT/.skills/agent-orchestration/assets/seats.json" "$WORK/app/.ops/seats.json"
-check_contains "router picks the first seat of the chain" "SEAT     : sonnet-5.5" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
-$PY "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02 --seat sonnet-5.5 --failure daily --record > /dev/null 2>&1
-check_contains "router skips the dead seat" "SEAT     : minimax-m3" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
-check_contains "router prints the prompt to paste" "Execute task T-02" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
-check_contains "router prints the resume instruction" "RESUME" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
-check_contains "architect seat is read only" "read-only" "$PY" "$SCRIPTS/seat_route.py" --role architect --repo "$WORK/app" --task T-02
+check_contains "router picks the first seat" "SEAT     : seatA" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+$PY "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02 --seat seatA --failure daily --record > /dev/null 2>&1
+check_contains "router skips the dead seat" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prints the paste prompt" "Ops-Task: T-02" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prints the resume instruction" "RESUME" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router ignores --role for v2 (old callers keep working)" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
+check_contains "router suggests the seat branch" "agent/seatB/T-02" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+
+V1="$WORK/v1"; mkdir -p "$V1/.ops/tasks"
+printf '{"version":1,"seats":{"alpha":{"tier":"A"},"beta":{"tier":"A"}},"roles":{"worker":{"chain":["alpha","beta"],"prompt":"Execute task {task}"}}}\n' > "$V1/.ops/seats.json"
+check_contains "legacy v1 registry still routes by role" "SEAT     : alpha" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$V1" --task T-02
 
 COLD="$WORK/cold"
 mkdir -p "$COLD/.ops/tasks"
 cp "$ROOT/.skills/agent-orchestration/assets/seats.json" "$COLD/.ops/seats.json"
-printf "%s seat=sonnet-5.5 role=worker task=T-02 reason=daily\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$COLD/.ops/SEAT_FAILURES.log"
-printf "%s seat=minimax-m3 role=worker task=T-02 reason=daily\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$COLD/.ops/SEAT_FAILURES.log"
-printf "%s seat=qwen4max role=worker task=T-02 reason=daily\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$COLD/.ops/SEAT_FAILURES.log"
-printf "%s seat=dola role=worker task=T-02 reason=daily\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$COLD/.ops/SEAT_FAILURES.log"
-check_exit "router gives up when every seat is cooling" 3 "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$COLD" --task T-02
+for s in seatA seatB seatC seatD seatE seatF seatG seatH seatI seatJ seatK seatL; do
+  printf "%s seat=%s task=T-02 reason=daily\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$s" >> "$COLD/.ops/SEAT_FAILURES.log"
+done
+check_exit "router gives up when every seat is cooling" 3 "$PY" "$SCRIPTS/seat_route.py" --repo "$COLD" --task T-02
 
 echo "== init =="
 INIT="$WORK/init"

@@ -63,8 +63,8 @@ def main():
 
     log = ops_dir / "SEAT_FAILURES.log"
     if not log.exists() or args.force:
-        log.write_text("# seat failures: <timestamp> seat=<id> role=<role> task=<id> reason=<daily|429|timeout|5xx>\n"
-                       "# the router skips a seat while its cooldown window is open\n", encoding="utf-8")
+        log.write_text("# سجل موت المقاعد: <timestamp> seat=<id> task=<id> reason=<daily|429|timeout|5xx>\n"
+                       "# الراوتر يتخطى المقعد طوال فترة التهدئة الخاصة به\n", encoding="utf-8")
         report.append("created " + str(log))
     else:
         report.append("kept    " + str(log) + " (exists)")

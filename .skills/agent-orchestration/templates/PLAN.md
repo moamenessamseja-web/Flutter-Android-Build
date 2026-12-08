@@ -1,23 +1,23 @@
-# PLAN - <project> (<wave>)
+# PLAN — <project> (<wave>)
 
-Filled by the architect seat. Append a new section per wave, never rewrite the old ones.
+يملأ المقعد المعماري هذه الخطة. أضف قسمًا جديدًا لكل موجة، ولا تعد كتابة القديم.
 
-## Goal
-One paragraph: what this wave must deliver for the owner, and what "done" looks like on the phone.
+## الهدف
+فقرة واحدة: ماذا تسلّم هذه الموجة للمالك، وكيف يبدو "انتهى" على الهاتف.
 
-## Scope
-- In scope:
-- Out of scope (frozen by a decision):
+## النطاق
+- داخل النطاق:
+- خارج النطاق (مجمّد بقرار):
 
-## Phases and the task graph
-| Task | Title | Depends on | Tier | Lane | CI cycles |
-|---|---|---|---|---|---|
-| T-01 | | - | A | | |
+## المهام وشجرة الاعتماد
+| المهمة | العنوان | تعتمد على | المسار (lane) | دورات CI |
+|---|---|---|---|---|
+| T-01 | | - | | |
 
-## CI budget
-Per task: at most two CI cycles. Total for the wave: <n>.
+## ميزانية CI
+لكل مهمة: دورتا CI كحد أقصى. إجمالي الموجة: <n>.
 
-## Decisions
-| Decision | Why | Frozen? |
+## القرارات
+| القرار | السبب | مجمّد؟ |
 |---|---|---|
 | | | |

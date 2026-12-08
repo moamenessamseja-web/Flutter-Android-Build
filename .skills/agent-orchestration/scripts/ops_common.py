@@ -9,7 +9,7 @@ import pathlib
 import re
 
 VALID_STATES = ("todo", "ready", "in_progress", "blocked", "done", "abandoned")
-CARD_FIELDS = ("id", "title", "phase", "depends_on", "tier", "seat", "lane", "frozen",
+CARD_FIELDS = ("id", "title", "phase", "depends_on", "seat", "lane", "frozen",
                 "state", "pr", "head_sha", "ci", "evidence", "resume_hint", "updated")
 
 

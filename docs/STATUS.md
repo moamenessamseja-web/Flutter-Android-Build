@@ -111,3 +111,10 @@ Probes archived by owner: zz-c1-probe ✓, zz-lock-probe ✓. **zz-v111-probe st
 - A1: deleted the 12 gateway and 4 template merged branches after re-checking each head against a merged PR through the API; both repos now have only `main`.
 - A2: `zz-tpl-e2e` run [45966298363](https://github.com/moamenessamseja-web/zz-tpl-e2e/actions/runs/45966298363) (2026-11-27, commit `8af143decec622d17d58874529218a35696687c2`) was green. `Resolved dependencies`: shared_preferences 2.5.6, shared_preferences_android 2.5.5, 63 packages. `APK ready`: package com.example.tpl_e2e, app-release.apk 43M, APK SHA-256 `2ae75ba806c65879fae137240e7e674d0a1181933373fa54dea67b2b983e90e0`, signer SHA-256 `136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233`. Owner authorized archiving (never deleting) the evidence repo; archive status is recorded in JOURNEY once executed.
 - Owner decisions this session: D2 real release signing deferred; D3 branch protection deferred (instructions prepared); D6 keep the single fat APK artifact.
+
+
+## Wave 2026-12-08 — anonymous seats + Arabic language policy (PRs open)
+- Gateway branch `agent/seatA/ops-v2-language`: router v2 (anonymous seat ids, registry order = failover order, Arabic paste prompt, legacy v1 fallback), ledger without tiers, Arabic ops templates, `LANGUAGE_POLICY.md`, `README.ar.md`, HTTP_ONLY shortened 95→31 lines, TMPDIR-safe clone paths. Self-test ran locally: **33/33 green**.
+- Template PR #14 (`agent/seatA/T-03`): language policy + Script check job, anonymous seats, rename resets `.ops/`, tool self-test (32/32 local), Arabic README, security gitignore, MIT, ValueNotifier recipe, strings coverage test, Lockfile dispatched (pubspec.lock).
+- **Merge order: template #14 FIRST, then the gateway PR** — drift-check compares `.agent/HTTP_ONLY.md` byte-for-byte with template main.
+- After both merge: OWNER tags `v1.3.0`; template card T-04 bumps `ops.yml` (build-apk pin stays with the gateway template copy).

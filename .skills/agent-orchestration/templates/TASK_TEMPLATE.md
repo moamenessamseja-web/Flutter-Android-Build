@@ -1,12 +1,11 @@
 ---
 id: T-00
-title: <one line, imperative>
+title: <سطر واحد، صيغة الأمر>
 phase: <wave>
 depends_on: []
-tier: A
-seat: <seat id or "any">
+seat: <seat id or "">
 lane:
-  - <the only files this task may write>
+  - <الملفات الوحيدة التي تكتبها هذه المهمة>
 frozen: []
 state: todo
 pr: ""
@@ -17,37 +16,35 @@ resume_hint: ""
 updated: <YYYY-MM-DD>
 ---
 
-# <title>
+# <العنوان>
 
-## Goal
-One sentence. What must exist at the end that did not exist before.
+## الهدف
+جملة واحدة: ما الذي يجب أن يوجد في النهاية ولم يكن موجودًا.
 
-## Scope
-- Do:
-- Do not:
+## النطاق
+- افعل:
+- لا تفعل:
 
-## Files you OWN
+## الملفات التي تملكها
 - `<path glob>`
 
-## DO NOT TOUCH
-- The frozen paths in `.ops/frozen.txt`
-- Files owned by another lane
+## لا تلمس
+- المسارات المجمّدة في `.ops/frozen.txt`
+- ملفات يملكها lane آخر
 
-## Acceptance (verifiable)
-1. <criterion> - checked by: <command, test, or CI job>
-2. <criterion> - checked by: <command, test, or CI job>
+## القبول (قابل للتحقق)
+1. <معيار> — تحقق: <أمر أو اختبار أو مهمة CI>
+2. <معيار> — تحقق: <أمر أو اختبار أو مهمة CI>
 
-Verification ladder: read < sanity < CI green < artifact inspected < owner device.
-This task is "done" at the level: <CI green / artifact inspected / owner device>.
+سلم التحقق: قراءة < فحص محلي < CI أخضر < فحص الأثر < جهاز المالك.
+هذه المهمة "منجزة" عند مستوى: <CI أخضر / فحص الأثر / جهاز المالك>.
 
-## Steps
-1. 
-2. 
+## الخطوات
+1.
+2.
 
-## Resume protocol
-This card is the memory. If the session dies: reconstruct the state, act on the delta only,
-continue from the last pushed commit, do not redo the DONE parts, and write a correct
-`resume_hint` before the session ends.
+## بروتوكول الاستئناف
+البطاقة هي الذاكرة. إذا ماتت الجلسة: أعد بناء الحالة، نفّذ الفرق فقط، أكمل من آخر commit مدفوع، ولا تعد الأجزاء المنتهية، واكتب resume_hint صحيحًا قبل انتهاء الجلسة.
 
-## Report format (Arabic)
-`<what changed> - SHA: <sha> - PR: <number> - CI: <green/red + run> - level: <verification level> - not verified: <what>`
+## صيغة التقرير (عربية)
+`<ما تغيّر> - SHA: <sha> - PR: <رقم> - CI: <أخضر/أحمر + التشغيل> - المستوى: <مستوى التحقق> - غير متحقق: <ماذا>`

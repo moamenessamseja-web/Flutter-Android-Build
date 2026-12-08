@@ -6,7 +6,7 @@ Reusable engineering rules, skills and CI for all of the owner's repositories (m
 **No bash/git in your harness?** Follow `HTTP_ONLY.md` (this folder) for every git/shell step below; everything else (read the skills, inspect the target, branch + PR, report) is unchanged.
 
 ## The path every agent follows
-1. **Get this repository** (public, no token needed): `git clone --depth 1 https://github.com/moamenessamseja-web/Flutter-Android-Build.git /tmp/gateway`. Below, `$GW=/tmp/gateway`. (Details and alternatives: `ACCESS.md`.)
+1. **Get this repository** (public, no token needed): `git clone --depth 1 https://github.com/moamenessamseja-web/Flutter-Android-Build.git "${TMPDIR:-/tmp}/gateway"`. Below, `$GW` is that directory (Android/Termux has no `/tmp`; `$TMPDIR` is the writable temp dir). (Details and alternatives: `ACCESS.md`.)
 2. **Read this file**, then `ACCESS.md` if you must push/open PRs/dispatch workflows.
 3. **Read the Engineering in Charge skill first and fully:** `$GW/.skills/engineer-in-charge/SKILL.md` (then the references it points to, only as deep as the task needs). It defines how you work; do not re-derive its conclusions.
 4. **Pick the other skills** from the table below.

@@ -38,3 +38,12 @@ C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fix
 
 ## Reference app (`addadi`)
 Paused. Open items are in its `.agent/IMPLEMENTATION_STATE.md` (photos, PDF export, font, signing, LICENSE, exact pins).
+
+
+## Template hardening wave (2026-12-08)
+1. [open] **Merge order:** Flutter-App-Template #14 first, then the gateway PR (HTTP_ONLY drift is byte-checked against template main). Re-run the gateway drift job after the template merge if it ran red.
+2. [open] **OWNER:** tag `v1.3.0` after the gateway merge; then run template card T-04 (bump `ops.yml` ref + gateway_ref together).
+3. [open] **Centralize the language check:** move the Arabic-ratio check from the template's inline `Script check` step into `ops-gate.yml` (or a shared script) for v1.3.0+.
+4. [open] **Template `.agent/` memory:** run `init_agent.py` there so method-check leaves bootstrap mode.
+5. [done] **Template lockfile dogfood:** Lockfile dispatcher run on the T-03 branch (pubspec.lock committed by the bot).
+6. [open] **Seats v2 rollout:** generated apps inherit the anonymous registry; existing apps (addadi) keep v1 until a card updates them — the router still supports v1.

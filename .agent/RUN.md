@@ -1,6 +1,6 @@
 # Delivery recipe: from an app idea to a green build with an APK
 
-Use this when the owner gives an app idea or a change request. It is the sequence the owner expects; the rules behind it are in the Engineering in Charge skill. Variables: `OWNER=moamenessamseja-web`, `APP=<repo name>`, `GW=/tmp/gateway` (see `README.md`), `GH_TOKEN` in the environment (never in files, URLs or logs; see `ACCESS.md`).
+Use this when the owner gives an app idea or a change request. It is the sequence the owner expects; the rules behind it are in the Engineering in Charge skill. Variables: `OWNER=moamenessamseja-web`, `APP=<repo name>`, `GW="${TMPDIR:-/tmp}/gateway"` (see `README.md`), `GH_TOKEN` in the environment (never in files, URLs or logs; see `ACCESS.md`).
 
 No bash/git in your harness? Do the clone/commit/push/PR/build/report parts through the GitHub REST API as described in `HTTP_ONLY.md`; the order and the report format here still apply.
 
