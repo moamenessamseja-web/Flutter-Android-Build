@@ -7,16 +7,16 @@ description: "Run several free AI agents on one Flutter/Android project without 
 
 Many seats, one bus, one judge, one router.
 
-This skill is the coordination layer for a project where several AI agents (free accounts, different models,
-possibly no git, possibly no MCP) work on the same repository. It is not a framework and it needs no runtime:
-the repository is the bus, GitHub Actions is the judge, the owner is the router.
+This skill is the coordination layer for a project where several anonymous seats work on the same repository.
+It is not a framework and it needs no runtime: the repository is the bus, GitHub Actions is the judge,
+and the owner is the router.
 
 ## 0. The 60-second start
 1. `python3 .skills/agent-orchestration/scripts/ops_ledger.py --repo .` - read the READY table of the ledger.
    That table is the whole queue. Never reconstruct it from memory. In an app repository the file is `.ops/LEDGER.md`;
    the CI publishes a fresh copy on the `ops-ledger` branch (`https://raw.githubusercontent.com/<owner>/<repo>/ops-ledger/.ops/LEDGER.md`)
    because the default branch is protected and CI may not push to it.
-2. `python3 .skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07` - get the seat and the exact line to paste.
+2. `python3 .skills/agent-orchestration/scripts/seat_route.py --task T-07` - get the next seat and the exact line to paste.
 3. The seat works, opens a PR, and updates its card inside that PR.
 4. CI checks the lane, the frozen paths and the card, then rebuilds the ledger.
 5. The owner merges. The next READY row appears.
@@ -37,10 +37,10 @@ A seat that was never measured gets a probe task first: create a branch, commit 
 ## 3. The artifacts (`.ops/`)
 | File | Writer | What it is |
 |---|---|---|
-| `PLAN.md` | architect | the wave, the task graph, the CI budget |
-| `tasks/T-xx.md` | architect, then the owner of the task | the card = the prompt = the PR = the session |
+| `PLAN.md` | owner | the wave, the task graph, the CI budget |
+| `tasks/T-xx.md` | owner | the card = the prompt = the PR = the session |
 | `LEDGER.md` | **CI only** | the queue: READY / IN PROGRESS / WAITING / BLOCKED / DONE. Published on the `ops-ledger` branch (the default branch is protected) |
-| `seats.json` | owner | roles, chains, measured or not |
+| `seats.json` | owner | anonymous seat IDs in failover order |
 | `frozen.txt` | owner | the spine and the contracts no task may touch |
 | `SEAT_FAILURES.log` | the router | who died, when, why - it drives the failover |
 
@@ -55,8 +55,7 @@ id: T-07
 title: Home list screen
 phase: v1
 depends_on: [T-05]
-tier: A
-seat: qwen4max
+seat: seatA
 lane:
   - lib/features/home/**
 frozen: []
@@ -74,10 +73,10 @@ Body: Goal · Scope · Files you OWN · DO NOT TOUCH · Acceptance (verifiable, 
 Resume protocol · Report format (Arabic).
 
 Rules the card enforces:
-- **One card = one PR = at most two CI cycles = one free session.** Bigger work is split by the architect.
+- **One card = one PR = at most two CI cycles = one free session.** Split larger work into smaller cards.
 - **Lane**: the only files this task may write. Two parallel tasks need disjoint lanes, then they cannot conflict.
 - **Frozen**: the spine and the contracts. A change to them is a separate card that owns them.
-- **The card is updated in the same PR.** The PR that does not update its card fails the gate.
+- **The card is updated in the same PR.** A PR that does not update its card fails the gate.
 - **Idempotent**: the card starts with "reconstruct the state, act on the delta only". Re-running it after a death is safe.
 
 ## 5. The interruption protocol (the quota dies in the middle)
@@ -94,25 +93,25 @@ This is the normal case, not the exception. The design assumes the seat will die
 
 When a seat dies:
 ```
-python3 .skills/agent-orchestration/scripts/seat_route.py --role worker --task T-07 --seat qwen4max --failure daily --record
+python3 .skills/agent-orchestration/scripts/seat_route.py --task T-07 --seat seatA --failure daily --record
 ```
 It prints the next seat, the prompt to paste, and the resume instruction. Then paste that prompt to the next seat.
 The work is not redone: the new seat continues from the last pushed commit.
 
 ## 6. The coordination rules
 - The repository is the bus. No agent talks to another agent directly.
-- The ledger is the queue; the card is the instruction; the CI is the judge; the owner is the router.
+- The ledger is the queue; the card is the instruction; the CI is the judge; the owner coordinates the sequence.
 - Never send "phase X". Send one task id.
 - Never edit `LEDGER.md` by hand - CI writes it.
-- Two writing tasks at a time, and only with disjoint lanes. The limit is the owner attention, not the models.
-- A "done" is only true when the CI is green and the acceptance criteria are checked. The reviewer seat catches the false done.
+- Two tasks that modify files may run at a time, and only with disjoint lanes.
+- A task is done only when the CI is green and the acceptance criteria are checked.
 
 ## 7. The scripts
 | Script | What it does |
 |---|---|
 | `scripts/ops_ledger.py --repo . [--write|--check|--json]` | computes the queue from the cards; `--write` regenerates the ledger, `--check` fails on a stale one |
 | `scripts/ops_gate.py --repo . --base SHA --head SHA [--task T-07]` | the PR gate: task id, lane, frozen paths, card update, state word |
-| `scripts/seat_route.py --role worker --task T-07 [--record]` | picks the next seat after a failure and prints the prompt to paste |
+| `scripts/seat_route.py --task T-07 [--record]` | picks the next seat after a failure and prints the prompt to paste |
 | `scripts/init_ops.py --repo . [--project Name]` | creates the `.ops/` layer in an app repository |
 | `fixtures/ops/run_tests.sh` | the self-test of the whole layer (31 checks) |
 
@@ -144,13 +143,12 @@ The cards stay the source of truth; the ledger branch holds a generated copy.
 
 ## 10. Owner summary (Arabic)
 
-- **المقاعد**: معماري (DeepSeek/Gemini/Luna - قراءة فقط، يخطط ويكتب البطاقات)، عامل (Sonnet/Qwen/MiniMax/Dola -
-  يكتب داخل الـ lane فقط)؛ ناقد (موديل مختلف، يوافق أو يرفض)؛ مسجل (CI، يولّد الـ LEDGER)؛ وأنت (توجّه وتدمج).
+- **المقاعد**: معرّفات مجهولة من `seatA` إلى `seatL`. ترتيب السجل هو ترتيب الانتقال عند تعذّر أحد المقاعد.
 - **التنسيق**: مفيش محادثة بين الإجنتات. الملف هو_BUS: البطاقة = الطلب = الـ PR = الجلسة. الـ CI هو القاضي،
   وأنت الناقل.
 - **الموت في النص**: البطاقة هي الذاكرة. المقعد اللي مات = رصيد ضاع، الشغل محفوظ في آخر commit.
   `seat_route.py` يختار المقعد اللي بعده ويطبع السطر اللي تلصقه بالظبط.
-- **التوافق**: كل مهمة لها lane واحد، والمسارات المجمّدة (contracts + spine) ممنوع لمسها - والـ CI يرفض أي PR يخالف.
+- **حدود التعديل**: كل مهمة لها lane واحد، والمسارات المجمّدة (contracts + spine) ممنوع لمسها - والـ CI يرفض أي PR يخالف.
 
 ## Resources
 `scripts/ops_common.py` (shared helpers) · `assets/seats.json` (the seat registry) · `templates/` (card, plan, frozen, readme) ·
