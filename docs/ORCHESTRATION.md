@@ -20,30 +20,20 @@
 
 **مبدأ صارم**: ما فيش ايجنت يحكي لإيجنت. وانت تلصق سطر واحد بس في كل مرة.
 
-## 2. الأدوار (حسب القدرة مش حسب الماركة)
+## 2. المقاعد (مجهولة)
 
-| المقعد | التiers | المطلوب | يكتب إيه | الممنوع |
-|---|---|---|---|---|
-| **ARCHITECT** (مخطط) | C - قراءة فقط | سياق طويل | PLAN + بطاقات (نص) | ما ينفّذش، ما يدفعش، ما يمسّش الريبو |
-| **WORKER** (منفذ) | A - bash+git | ياخد بطاقة واحدة | ملفاته في الـ lane فقط | ما يلمسش frozen، ما يدمجش |
-| **REVIEWER** (ناقد) | C - قراءة فقط | **موديل مختلف** عن المنفذ | حكم: APPROVE / REJECT | ما يصلحش الكود بنفسه |
-| **REGISTRAR** (مسجل) | CI | - | **LEDGER.md** بس | ما حدش تاني |
-| **OWNER** (انت) | تليفون | - | merge + قرارات الهوية والمفاتيح | ما تعملش Implementation بنفسك |
+المقاعد معرّفات مش أسماء: `seatA` … `seatL` في `assets/seats.json` (ونسخة `.ops/seats.json` في كل تطبيق).
+ما فيش أسماء موديلات ولا tiers ولا تصنيف قدرات مكتوب في الريبو — وخريطة "أي معرّف = أي تطبيق/موديل"
+بتبقى مع المالك برّه الريبو.
 
-الربط بالمقاعد المتاحة عندك (في `seats.json`):
+**ترتيب المقاعد في `seats.json` هو ترتيب الطوارئ (failover)**: الراوتر (`seat_route.py`) بيمشي على الترتيب،
+ويتخطى أي مقعد في فترة تهدئة أو مسجّل فشل في `SEAT_FAILURES.log`.
 
-| الدور | السلسلة (الأول أولاً) |
-|---|---|
-| معماري | Gemini → DeepSeek → Luna 6 → Grok (كلهم قراءة فقط - ده ميزة مش عيب) |
-| عامل | Sonnet 5.5 → MiniMax M3 → Qwen4Max → Dola |
-| عامل واجهات | Qwen4Max → Sonnet 5.5 → Dola → MiniMax M3 |
-| عامل منطق | MiniMax M3 → Sonnet 5.5 → Qwen4Max → Grok |
-| مختبِر | Dola → Sonnet 5.5 → Accio → Qwen4Max |
-| ناقد | Grok → Gemini → DeepSeek → Qwen4Max |
-| باحث | Manus → Grok → Dola → Kimi (Kimi احتياطي بس - دايمًا مشغول) |
+اللي بيحدد الشغل هو **البطاقة** مش المقعد: lane + frozen + معايير قبول. أي مقعد يمسك أي بطاقة،
+وأي مقعد يكمّل شغل مقعد مات من آخر commit + `resume_hint`.
 
-**قاعدة القياس قبل الثقة**: أي مقعد مش متmeasured (Grok, Gemini, DeepSeek, Luna, Manus, Accio, Kimi) ياخد **probe task**
-اول: اعمل branch + commit لملف واحد + PR. اللي ينجح يدخل السلسلة، واللي يفشل يفضل بره.
+**قاعدة القياس قبل الثقة**: أي مقعد لسه ما اتعملهوش **probe** (branch + commit لملف واحد + PR أخضر)
+بيتاخد له probe قبل أي مهمة كتابة: اللي ينجح ياخد شغل، واللي يفشل يفضل برّه السلسلة.
 
 ## 3. آلية التنسيق: الملف مش الكلام
 
@@ -61,7 +51,7 @@
 
 | القاعدة | التنفيذ |
 |---|---|
-| المهمة صغيرة | بطاقة = PR = **دورتي CI كحد أقصى** = جلسة مجانية واحدة. أكبر من كده المعماري يقسمها |
+| المهمة صغيرة | بطاقة = PR = **دورتي CI كحد أقصى** = جلسة مجانية واحدة. أكبر من كده تتقسّم لبطاقتين |
 | Checkpoint | push بعد كل خطوة ذات معنى (wip commits). الـ branch نفسه هو الـ checkpoint |
 | الذاكرة في البطاقة | `resume_hint` + `state: in_progress` بيتكتبوا في نفس الـ PR |
 | أي مقعد يكمّل | البطاقة مش مرتبطة بموديل. الصقها لمقعد تاني + سطر الاستئناف |
@@ -140,5 +130,5 @@ exact line to paste plus the resume instruction.
 
 Full protocol: `.skills/agent-orchestration/SKILL.md`.
 
-Released as `v1.2.0` (the gateway). The ops caller in the app repository pins that tag: `uses: .../ops-gate.yml@v1.2.0`
-and its `gateway_ref` input move together.
+Released as `v1.3.1` (the gateway). The ops caller in the app repository pins that tag:
+`uses: .../ops-gate.yml@v1.3.1` and `uses: .../ops-ledger.yml@v1.3.1`, and its `gateway_ref` input moves with them.

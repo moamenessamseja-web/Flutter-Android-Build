@@ -29,7 +29,7 @@ docs/
   STATUS.md                       where the gateway stands, how to start in a new conversation (read first when maintaining)
   JOURNEY.md                      how it came to be: stages, decisions, mistakes
   BACKLOG.md                      what is left, in priority order
-  ORCHESTRATION.md                the multi-seat protocol for the owner (Arabic first): roles, coordination, what happens when a seat dies
+  ORCHESTRATION.md                the multi-seat protocol for the owner (Arabic first): anonymous seats, coordination, what happens when a seat dies
 .skills/
   engineer-in-charge/             method, start/stop gates, scripts (gh_ci.sh, pure_dart_tests.py, setup_sandbox.sh ...), the .agent/ templates (assets/agent-templates/), references/harness-tools.md (incl. measured sandbox facts)
   flutter-ci-engineering/         Flutter + GitHub Actions workflow, CI scripts, lessons
@@ -41,7 +41,7 @@ docs/
   smoke-test.yml                  self-test: builds fixtures/smoke_app through the reusable workflow
   ops-gate.yml                    reusable PR check: the task contract (a task id, a lane, no frozen path, the card updated)
   ops-ledger.yml                  reusable workflow: regenerates the execution queue and publishes it on the ops-ledger branch
-  ops-selftest.yml                self-test: runs the ops layer (31 checks) on every PR that touches it
+  ops-selftest.yml                self-test: runs the ops layer (33 checks) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
 fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
 ```
@@ -52,7 +52,7 @@ fixtures/ops/                     a fake app with task cards, plus the self-test
 | `engineer-in-charge` | Always first. How to orient in a repo, work in small verified steps, report honestly, stop loops. Holds the ten `.agent/` templates and the start/stop-gate scripts. | `.skills/engineer-in-charge/SKILL.md` |
 | `flutter-ci-engineering` | Flutter/Android built only on GitHub Actions: CI loop, APK comparison, dependency-drift diagnosis, lessons L1-L18. | `.skills/flutter-ci-engineering/SKILL.md` |
 | `design` | Product discovery, information architecture, visual hierarchy/language, composition, UX states, critique, and Flutter implementation. | `.skills/design/SKILL.md` -> `DESIGN.md` -> task-relevant references/templates |
-| `agent-orchestration` | **Several** agents (free accounts, different models, some without git or MCP) on one project: who does what, the task queue, the lane and frozen-path contract, and what happens when a seat runs out of credits mid-task. | `.skills/agent-orchestration/SKILL.md` |
+| `agent-orchestration` | **Several** agents (free accounts, different models behind anonymous seats, some without git or MCP) on one project: the anonymous seat registry, the task queue, the lane and frozen-path contract, and what happens when a seat runs out of credits mid-task. | `.skills/agent-orchestration/SKILL.md` |
 
 The skills were extracted from the uploaded archives without content changes. Differences from what was uploaded, and why:
 - The archives are named `engineer-in-charge` and `flutter-ci-engineering`; those real names are used for the folders.
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android
 ```
 The app repositories created from `Flutter-App-Template` already contain the same file; when the ready file changes, update the template's copy too.
 
-The ops caller (`.github/workflows/ops.yml`, section 9b) pins the same way: `@v1.2.0` today. Its `uses:` ref and its `gateway_ref` input move together.
+The ops caller (`.github/workflows/ops.yml`, section 9b) pins the same way: `@v1.3.1` today. Its `uses:` ref and its `gateway_ref` input move together.
 
 The caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
 
@@ -152,7 +152,7 @@ Agents work on a dedicated branch (e.g. `agent/<short-task>`), one concern per c
 ```
 https://raw.githubusercontent.com/<owner>/<app>/ops-ledger/.ops/LEDGER.md
 ```
-The cards stay the only source of truth; the ledger branch holds a generated copy (one commit per run, never force-pushed). The scripts are `agent-orchestration/scripts/ops_ledger.py`, `ops_gate.py`, `seat_route.py` and `init_ops.py`; `fixtures/ops/run_tests.sh` is their self-test (31 checks, run by `ops-selftest.yml` on every pull request that touches the layer).
+The cards stay the only source of truth; the ledger branch holds a generated copy (one commit per run, never force-pushed). The scripts are `agent-orchestration/scripts/ops_ledger.py`, `ops_gate.py`, `seat_route.py` and `init_ops.py`; `fixtures/ops/run_tests.sh` is their self-test (33 checks, run by `ops-selftest.yml` on every pull request that touches the layer).
 
 ## 10. Permissions and secrets
 See `.agent/ACCESS.md`. In short:

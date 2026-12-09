@@ -31,7 +31,7 @@ That is what makes the system survive a dead session: the work lives in the repo
 
 ## 2. The seats
 The seats are anonymous: seatA, seatB, seatC, ..., seatL.
-No model names, no capabilities, no tiers, no roles. The owner keeps the seat-to-model mapping privately in `.ops/seats.json` (copy of `assets/seats.json`). The registry order is the failover order.
+No model names, no capabilities, no tiers, no roles. The owner keeps the seat-to-model mapping outside the repository; `.ops/seats.json` is a copy of `assets/seats.json` and holds ids only. The registry order is the failover order.
 A seat that was never measured gets a probe task first: create a branch, commit one file, open a PR.
 
 ## 3. The artifacts (`.ops/`)
@@ -113,17 +113,17 @@ The work is not redone: the new seat continues from the last pushed commit.
 | `scripts/ops_gate.py --repo . --base SHA --head SHA [--task T-07]` | the PR gate: task id, lane, frozen paths, card update, state word |
 | `scripts/seat_route.py --task T-07 [--record]` | picks the next seat after a failure and prints the prompt to paste |
 | `scripts/init_ops.py --repo . [--project Name]` | creates the `.ops/` layer in an app repository |
-| `fixtures/ops/run_tests.sh` | the self-test of the whole layer (31 checks) |
+| `fixtures/ops/run_tests.sh` | the self-test of the whole layer (33 checks) |
 
 ## 8. The CI wiring (in the app repository)
 ```yaml
 jobs:
   ops-gate:
     if: ${{ github.event_name == 'pull_request' }}
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.2.0
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.3.1
   ops-ledger:
     if: ${{ github.event_name == 'push' }}
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.2.0
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.3.1
 ```
 
 The `uses:` ref and the `gateway_ref` input move together, and both pin the same released gateway tag.
