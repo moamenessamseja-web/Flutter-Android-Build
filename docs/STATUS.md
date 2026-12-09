@@ -1,4 +1,4 @@
-# STATUS — where the gateway stands (2026-12-04)
+# STATUS — where the gateway stands (2026-12-09)
 
 **Read this first if you are a new conversation (any Claude model) asked to continue or maintain this gateway.**
 The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agents working on *other* repositories are in `.agent/README.md`.
@@ -6,24 +6,26 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 ## What exists (three repositories, all public, owner `moamenessamseja-web`)
 | Repository | Role | Version / state |
 |---|---|---|
-| `Flutter-Android-Build` (this one) | the gateway: reusable build workflow, PR method check, ops gate + ledger workflows, four skills, agent entry point, scripts | **current tag `v1.2.0`** (the ops layer; Release published). The build callers still pin `v1.1.1` — the ops caller pins `v1.2.0`; `v1.0.0` is still used by addadi and works unchanged |
-| `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md`, and the `.ops/` execution layer | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its caller pins gateway `v1.1.1`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
+| `Flutter-Android-Build` (this one) | the gateway: reusable build workflow, PR method check, ops gate + ledger workflows, four skills, agent entry point, scripts | **current tag `v1.3.1`** (the ops layer, anonymous seats; Release published). The build callers still pin `v1.1.1` — the ops caller pins `v1.3.1` (card T-05 in the template); `v1.0.0` is still used by addadi and works unchanged |
+| `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md`, and the `.ops/` execution layer | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its build caller pins gateway `v1.1.1`, its ops caller pins `v1.3.1`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
 | `addadi` | the first real app (Ɛaddady / عَدّادي): reference implementation of everything | Phase 1 + 2 finished, merged, tag `phase2-paused-2026-11-16`, last code commit `5520f0b`, installed and approved by the owner |
 
-## Current wave — multi-seat orchestration layer (2026-12-04)
+## Current wave — multi-seat orchestration layer (v1.2.0 → v1.3.1)
 
-**Why:** the owner runs several free AI agents (Sonnet 5.5, Qwen4Max, MiniMax M3, Dola, Grok, Gemini, DeepSeek, Manus, Accio, Kimi) from a phone and needs them to work on one Flutter project without losing work when a seat runs out of credits mid-task, and without two agents writing incompatible features. Three separate brain-storms (phases vs vertical slices vs cards) were reconciled into one design: cards own the work, the ledger owns the order, the CI owns the judgement, the owner owns the merge.
+**Why:** the owner runs several free AI agents from a phone and needs them to work on one Flutter project without losing work when a seat runs out of credits mid-task, and without two agents writing incompatible features. Three separate brain-storms (phases vs vertical slices vs cards) were reconciled into one design: cards own the work, the ledger owns the order, the CI owns the judgement, the owner owns the merge.
+
+**The seats are anonymous.** `assets/seats.json` holds ids only — `seatA` … `seatL`. No model names, no tiers, no roles, no capability ranking in the repository; the registry order *is* the failover order and the owner keeps the seat-to-model map outside the repository.
 
 **What the gateway holds now:**
-- `.skills/agent-orchestration/` — the protocol (`SKILL.md`), the seat registry (`assets/seats.json`: roles, fallback chains, measured or not), the templates (card, plan, frozen list, readme) and four scripts: `ops_ledger.py` (the queue from the cards), `ops_gate.py` (task id, lane, frozen paths, card update, state word), `seat_route.py` (failover: next seat + the exact line to paste + the resume instruction), `init_ops.py` (create `.ops/` in an app repo).
+- `.skills/agent-orchestration/` — the protocol (`SKILL.md`), the seat registry (`assets/seats.json`: anonymous ids in failover order), the templates (card, plan, frozen list, readme) and four scripts: `ops_ledger.py` (the queue from the cards), `ops_gate.py` (task id, lane, frozen paths, card update, state word), `seat_route.py` (failover: next seat + the exact line to paste + the resume instruction), `init_ops.py` (create `.ops/` in an app repo).
 - `.github/workflows/ops-gate.yml` and `ops-ledger.yml` — reusable workflows an app repository calls; `ops-selftest.yml` runs the layer on every PR that touches it.
-- `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): roles, coordination, the quota-death protocol, the daily loop.
+- `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): anonymous seats, coordination, the quota-death protocol, the daily loop.
 - `fixtures/ops/` — a fake app and the self-test (`bash fixtures/ops/run_tests.sh`).
 
 **What the app repository holds:** `.ops/` (PLAN, task cards, seats, frozen paths) and `.github/workflows/ops.yml` calling the two gateway workflows. The state lives with the app; the scripts live in the gateway.
 
 **Evidence:**
-- The self-test reports **31 passed, 0 failed** locally (python 3.11); the `Ops self-test` workflow on the gateway PR is **green**.
+- The self-test reports **33 passed, 0 failed** locally (python 3.11); the `Ops self-test` workflow on the gateway PR is **green**. The language-ratio and tool self-tests live in the template's `Script check` job (its own 32-check self-test).
 - Cross-repo: the template PR #11 ran the reusable gate from a second repository → **green**; its `Build APK` → **green** (`APK ready`, analyze=ran, tests=ran, 42M).
 - Negative proof: the template probe PR #12 (closed, branch deleted) touched a file outside the lane of T-01 and was **rejected**: `files outside the lane of T-01: docs/RECIPES.md`.
 - **Defect found by the merge and fixed:** the first ledger job tried to commit `LEDGER.md` to `main` and was rejected with `GH006: Protected branch update failed` — the owner repositories protect their default branch. The ledger is now published on its own branch (`ops-ledger`), one commit per run, never force-pushed; the cards stay the source of truth.
@@ -113,8 +115,18 @@ Probes archived by owner: zz-c1-probe ✓, zz-lock-probe ✓. **zz-v111-probe st
 - Owner decisions this session: D2 real release signing deferred; D3 branch protection deferred (instructions prepared); D6 keep the single fat APK artifact.
 
 
-## Wave 2026-12-08 — anonymous seats + Arabic language policy (PRs open)
-- Gateway branch `agent/seatA/ops-v2-language`: router v2 (anonymous seat ids, registry order = failover order, Arabic paste prompt, legacy v1 fallback), ledger without tiers, Arabic ops templates, `LANGUAGE_POLICY.md`, `README.ar.md`, HTTP_ONLY shortened 95→31 lines, TMPDIR-safe clone paths. Self-test ran locally: **33/33 green**.
+## Wave 2026-12-08 — anonymous seats + Arabic language policy (merged, `v1.3.0` tagged)
+- Gateway PR #30 (`agent/seatA/ops-v2-language`, merge `b64ffb8`): router v2 (anonymous seat ids, registry order = failover order, Arabic paste prompt, legacy v1 fallback), ledger without tiers, Arabic ops templates, `LANGUAGE_POLICY.md`, `README.ar.md`, HTTP_ONLY shortened 95→31 lines, TMPDIR-safe clone paths. Self-test: **33/33 green**.
 - Template PR #14 (`agent/seatA/T-03`): language policy + Script check job, anonymous seats, rename resets `.ops/`, tool self-test (32/32 local), Arabic README, security gitignore, MIT, ValueNotifier recipe, strings coverage test, Lockfile dispatched (pubspec.lock).
-- **Merge order: template #14 FIRST, then the gateway PR** — drift-check compares `.agent/HTTP_ONLY.md` byte-for-byte with template main.
-- After both merge: OWNER tags `v1.3.0`; template card T-04 bumps `ops.yml` (build-apk pin stays with the gateway template copy).
+- Merge order honoured: template #14 first, then the gateway PR (drift-check compares `.agent/HTTP_ONLY.md` byte-for-byte with template main). Tag `v1.3.0` on `b64ffb8`; template card T-04 (PR #17) moved `ops.yml` to `v1.3.0`; the build-apk pin stayed `v1.1.1` with the gateway template copy.
+- Three commits landed on `main` after the tag without a PR (`5f4f40d`, `46a2278`, `41a8266`); they touch only the skill and the seat registry, and `v1.3.1` now carries them.
+
+## Wave 2026-12-09 — documentation sync + `v1.3.1` (this PR)
+The audit of 9 December found the code ahead of its own docs: the protocol still showed the old model/role table, `STATUS`/`README` still named `v1.2.0`, and `main` was three commits ahead of the last tag. This wave is documentation only — no workflow, no script, no behaviour change.
+- `docs/ORCHESTRATION.md`: section 2 rewritten as **anonymous seats** (ids in failover order, probe-before-trust rule, the owner's map stays outside the repository); footer moved to `v1.3.1`.
+- `docs/STATUS.md` (this file) and `docs/BACKLOG.md` re-dated and re-numbered to `v1.3.1`; the self-test count corrected 31 → **33**.
+- `README.md`: ops caller pin `v1.3.1`, self-test count 33, the orchestration row describes anonymous seats.
+- `.skills/agent-orchestration/SKILL.md` + the two reusable workflows: the header examples and the private-map sentence corrected (`@v1.3.1`, map outside the repo).
+- Tag `v1.3.1` on the merged `main`; merged branches `agent/seatA/ops-v2-language` and `docs/ops-wave-merged` deleted after confirming both heads are reachable from `main`.
+- Template side: card T-05 moves `ops.yml` to `v1.3.1` and corrects the `AGENTS.md` pin sentence; branches `agent/seatA/T-03` and `agent/seatA/T-04` (both merged) deleted.
+- **Not changed on purpose:** the build caller pin (`v1.1.1`), `HTTP_ONLY.md` (drift byte-check), `frozen.txt`, and the scripts.

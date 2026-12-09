@@ -1,14 +1,14 @@
-# BACKLOG — what is left (priority order), 2026-12-04
+# BACKLOG — what is left (priority order), 2026-12-09
 
 Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
 
-## Multi-seat orchestration layer (v1.2.0 wave, 2026-12-04)
-1. [done] **Ops layer in the gateway:** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (31 checks). Evidence: self-test green, `Ops self-test` green on the PR, gate green from a second repository, and a probe PR rejected for touching a file outside its lane.
+## Multi-seat orchestration layer (v1.2.0 → v1.3.1 waves)
+1. [done] **Ops layer in the gateway:** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (33 checks). Evidence: self-test green, `Ops self-test` green on the PR, gate green from a second repository, and a probe PR rejected for touching a file outside its lane.
 2. [done] **The layer ships with every new app:** the template carries `.ops/` and `ops.yml` (merged in Flutter-App-Template #11).
 3. [done] **Tag and repoint:** `v1.2.0` published (Release on the gateway); the template caller repoints from the gateway branch to the tag - merged (template #13), and `main` now equals the tag tree.
 4. [done] **Protected-branch defect (found by the merge):** the ledger job could not commit to `main` (`GH006`). Fixed: the ledger is published on the `ops-ledger` branch, one commit per run, never force-pushed; the default branch stays protected. Live proof: the `Ops` job on the template's `main` is green and the queue is published (tip `daa79404`).
 5. [open] **First real card on a real app:** run one task end to end (architect card → worker seat → gate → merge → ledger regenerates) and record the run ids here. This is card T-02 in the template.
-6. [open] **Measure the unmeasured seats:** Grok, Gemini, DeepSeek, Luna 6, Manus, Accio and Kimi are in the chains but have no probe row yet. Probe = create a branch, commit one file, open a PR, green build. Until then the router warns before handing them a writing task. (MiniMax is measured since 2026-12-04 — see `harness-tools.md` §7.)
+6. [open] **Measure the unmeasured seats:** most of the anonymous ids (seatB … seatL) have no probe row yet. Probe = create a branch, commit one file, open a PR, green build; the owner records the result privately. Until then the router warns before handing that seat a writing task.
 
 ## Gateway
 1. [done] **Reproducible dependencies without Flutter (D1a+D1b):** `Resolved dependencies` now lists ALL transitive packages sorted `name@version` (GW#19, smoke 46120996898; live 27-package `all:` annotation in zz-v111-probe run 46150530571). Reusable `lockfile.yml` (`workflow_call`, `contents: write`, refuses main) commits `pubspec.lock` as github-actions[bot] (GW#20, smoke 46121079495 + drift 46121079540). Executable acceptance on zz-lock-probe: dispatch 46150685505 → bot commit `4b184e0`, main-refusal guard 46150687874, build at bot HEAD 46150925896 android GREEN, lock publicly readable without auth. Template dispatcher PR #8 awaits owner merge.
@@ -27,7 +27,7 @@ C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fix
 
 ## Owner decisions / taps still open
 - **D3 branch protection [OWNER taps]:** gateway `main` require PR + smoke checks (incl. signing assertions); template `main` require `android` (+ `method` now bootstrap-fixed). Brief prepared in the session report.
-- **D2 release signing [OWNER DECISION FIRST]:** Termux `keytool`, offline backup discipline, key-loss = permanent Play identity loss, secret names, `build_target: apk|aab`, `fixed_debug_keystore: false`, target `v1.2.0`. Wait for explicit choices.
+- **D2 release signing [OWNER DECISION FIRST]:** Termux `keytool`, offline backup discipline, key-loss = permanent Play identity loss, secret names, `build_target: apk|aab`, `fixed_debug_keystore: false`, target `v1.3.1`. Wait for explicit choices.
 - **D6 per-ABI artifacts [OWNER]:** ~42MB fat zip vs ~18MB arm64-only; more artifacts/complexity. Implement only if chosen.
 - **Archive probe [OWNER]:** `zz-v111-probe` still live (zz-c1-probe + zz-lock-probe already archived). Never delete; evidence snapshotted in STATUS.md.
 
@@ -40,10 +40,10 @@ C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fix
 Paused. Open items are in its `.agent/IMPLEMENTATION_STATE.md` (photos, PDF export, font, signing, LICENSE, exact pins).
 
 
-## Template hardening wave (2026-12-08)
-1. [open] **Merge order:** Flutter-App-Template #14 first, then the gateway PR (HTTP_ONLY drift is byte-checked against template main). Re-run the gateway drift job after the template merge if it ran red.
-2. [open] **OWNER:** tag `v1.3.0` after the gateway merge; then run template card T-04 (bump `ops.yml` ref + gateway_ref together).
-3. [open] **Centralize the language check:** move the Arabic-ratio check from the template's inline `Script check` step into `ops-gate.yml` (or a shared script) for v1.3.0+.
+## Template hardening wave (2026-12-08 → 2026-12-09)
+1. [done] **Merge order:** Flutter-App-Template #14 merged first, then the gateway PR #30 (HTTP_ONLY drift is byte-checked against template main); the drift job was green after both.
+2. [done] **Tag and pin:** `v1.3.0` tagged on the gateway (`b64ffb8`, Release published); template card T-04 (PR #17) bumped `ops.yml` ref + `gateway_ref` together. `v1.3.1` (docs wave) is picked up by card T-05.
+3. [open] **Centralize the language check:** move the Arabic-ratio check from the template's inline `Script check` step into `ops-gate.yml` (or a shared script) for v1.3.1+.
 4. [open] **Template `.agent/` memory:** run `init_agent.py` there so method-check leaves bootstrap mode.
 5. [done] **Template lockfile dogfood:** Lockfile dispatcher run on the T-03 branch (pubspec.lock committed by the bot).
 6. [open] **Seats v2 rollout:** generated apps inherit the anonymous registry; existing apps (addadi) keep v1 until a card updates them — the router still supports v1.

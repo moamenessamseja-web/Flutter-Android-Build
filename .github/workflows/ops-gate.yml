@@ -1,5 +1,5 @@
 # Reusable workflow: enforce the ops task contract on a Pull Request.
-#   uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.2.0
+#   uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.3.1
 # Checks: a task id is identified, every changed file is inside the lane of that card,
 # no frozen path was touched, the card was updated in the same PR, and the card state is valid.
 # Without .ops/tasks/*.md the gate is inactive (a fresh repository).
