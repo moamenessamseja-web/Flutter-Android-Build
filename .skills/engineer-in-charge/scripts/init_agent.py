@@ -20,6 +20,19 @@ for f in sorted(src.glob('*.md')):
     for k, v in {'<<PROJECT>>': a.project, '<<DATE>>': today, '<<OWNER>>': a.owner, '<<STACK>>': a.stack}.items():
         t = t.replace(k, v)
     out.write_text(t, encoding='utf-8'); made.append(f.name)
+
+# HTTP_ONLY is a gateway execution contract, not a project-specific memory template.
+# Copy it into every newly bootstrapped project so API-only seats can actually follow it.
+gateway_root = pathlib.Path(__file__).resolve().parents[3]
+http_only_src = gateway_root / '.agent' / 'HTTP_ONLY.md'
+if not http_only_src.is_file():
+    raise SystemExit(f'gateway HTTP_ONLY profile is missing: {http_only_src}')
+http_only_out = dst / 'HTTP_ONLY.md'
+if http_only_out.exists():
+    kept.append('HTTP_ONLY.md')
+else:
+    http_only_out.write_text(http_only_src.read_text(encoding='utf-8'), encoding='utf-8')
+    made.append('HTTP_ONLY.md')
 (dst / 'archive' / '.gitkeep').touch()
 print(f'created: {", ".join(made) or "-"}'); print(f'kept (already existed): {", ".join(kept) or "-"}')
 print("NEXT: fill BRIEF.md (owner's words, verbatim), IMPLEMENTATION_STATE.md baseline SHA, then commit 'docs: bootstrap .agent'.")
