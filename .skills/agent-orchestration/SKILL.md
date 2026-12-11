@@ -31,8 +31,8 @@ That is what makes the system survive a dead session: the work lives in the repo
 
 ## 2. The seats
 The seats are anonymous: seatA, seatB, seatC, ..., seatL.
-No model names, no capabilities, no tiers, no roles. The owner keeps the seat-to-model mapping outside the repository; `.ops/seats.json` is a copy of `assets/seats.json` and holds ids only. The registry order is the failover order.
-A seat that was never measured gets a probe task first: create a branch, commit one file, open a PR.
+No model names, no capabilities, no tiers, no roles. The owner keeps the seat-to-model mapping outside the repository; `assets/seats.json` is the canonical anonymous registry and its `.ops/seats.json` copies in the template and Control Room must remain identical. The Control Room's local `SeatRegistry.seatIds` must match the same order. The registry order is failover priority, not a capability ranking.
+A seat that was never measured gets a probe task first: create a branch, commit one file, open a PR. The router does not infer or persist probe status; the owner must confirm the probe result before treating that seat as qualified.
 
 ## 3. The artifacts (`.ops/`)
 | File | Writer | What it is |
@@ -88,14 +88,14 @@ This is the normal case, not the exception. The design assumes the seat will die
 | Checkpoint | push a wip commit after each meaningful step; the branch is the checkpoint |
 | The card is the memory | `resume_hint` + `state: in_progress` updated in the same PR |
 | Any seat can take over | the card is model agnostic; paste it to another seat with the resume line |
-| No credit is lost twice | the router skips a seat whose cooldown window is still open (daily 24 h, 429 30 min, timeout 15 min) |
-| The owner never debugs a dead seat | `seat_route.py` prints the next seat and the exact line to paste |
+| No credit is lost twice | the router uses the longest active cooldown (daily 24 h, 429 30 min, timeout/5xx/unknown 15 min); a later short failure cannot erase a daily limit |
+| The owner never debugs a dead seat | `seat_route.py` records a failure and routes around it immediately; `--clear` records an explicit owner-confirmed success |
 
 When a seat dies:
 ```
 python3 .skills/agent-orchestration/scripts/seat_route.py --task T-07 --seat seatA --failure daily --record
 ```
-It prints the next seat, the prompt to paste, and the resume instruction. Then paste that prompt to the next seat.
+It records the failure, skips that seat in the same invocation, and prints the next seat, the prompt to paste, and the resume instruction. After an owner-confirmed successful probe/use, run `--clear --seat <id>` to clear older cooldowns. The router does not infer provider health, credits or probe qualification.
 The work is not redone: the new seat continues from the last pushed commit.
 
 ## 6. The coordination rules
@@ -113,7 +113,7 @@ The work is not redone: the new seat continues from the last pushed commit.
 | `scripts/ops_gate.py --repo . --base SHA --head SHA [--task T-07]` | the PR gate: task id, lane, frozen paths, card update, state word |
 | `scripts/seat_route.py --task T-07 [--record]` | picks the next seat after a failure and prints the prompt to paste |
 | `scripts/init_ops.py --repo . [--project Name]` | creates the `.ops/` layer in an app repository |
-| `fixtures/ops/run_tests.sh` | the self-test of the whole layer (33 checks) |
+| `fixtures/ops/run_tests.sh` | the self-test of the whole layer (43 checks) |
 
 ## 8. The CI wiring (in the app repository)
 ```yaml

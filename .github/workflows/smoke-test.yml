@@ -49,7 +49,14 @@ jobs:
           grep -q 'unfilled template placeholder' placeholders.txt
           if python3 "$audit" --repo fixtures/agent-vague; then echo "::error::vague status fixture must fail"; exit 1; fi
           if python3 "$audit" --repo fixtures/agent-secret; then echo "::error::secret fixture must fail"; exit 1; fi
-          echo "method-self-test: clean=pass placeholders=warn vague=fail secret=fail"
+          # Bootstrap a fresh project and prove the HTTP-only execution contract is physically present and indexed.
+          probe="$(mktemp -d)"
+          python3 .skills/engineer-in-charge/scripts/init_agent.py --project "Bootstrap Probe" --repo "$probe/project"
+          test -f "$probe/project/.agent/HTTP_ONLY.md"
+          grep -q 'HTTP_ONLY.md' "$probe/project/.agent/README.md"
+          cmp .agent/HTTP_ONLY.md "$probe/project/.agent/HTTP_ONLY.md"
+          python3 "$audit" --repo "$probe/project"
+          echo "method-self-test: clean=pass placeholders=warn vague=fail secret=fail http-only-bootstrap=pass"
 
   pinned:
     name: Pinned toolchain, debug (must pass)

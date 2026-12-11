@@ -17,6 +17,9 @@ Read in this order; update the marked files after every green build / verified s
 | 8 | `LESSONS.md` | Symptom → real cause → action (evidence-based) | after any red/surprise |
 | 9 | `DECISIONS.md` | Owner decisions + frozen/out-of-scope items + open decisions | owner decides / freezes |
 | 10 | `archive/` | Superseded docs, each with an ARCHIVED banner. Never delete history | when a doc is replaced |
+| 11 | `HTTP_ONLY.md` | Exact REST/API fallback for seats without bash/git; use it for all write/CI steps in HTTP-only mode | whenever the canonical gateway profile changes |
+
+Gateway start gate: before touching project code, read the gateway `.agent/README.md` and Engineering in Charge first; activate Flutter CI, Design and Agent Orchestration for the task as applicable. If bash/git are unavailable, use `HTTP_ONLY.md` as the execution contract.
 
 Non-negotiables: never claim verification that did not happen · keep verification levels separate (read < sanity < CI < artifact < owner's device) ·
 secrets never in the repo · a screen that does not persist/schedule/show real data is **not** a finished feature · reuse existing components.
