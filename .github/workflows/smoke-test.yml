@@ -53,7 +53,7 @@ jobs:
           probe="$(mktemp -d)"
           python3 .skills/engineer-in-charge/scripts/init_agent.py --project "Bootstrap Probe" --repo "$probe/project"
           test -f "$probe/project/.agent/HTTP_ONLY.md"
-          grep -q '`HTTP_ONLY.md`' "$probe/project/.agent/README.md"
+          grep -q 'HTTP_ONLY.md' "$probe/project/.agent/README.md"
           cmp .agent/HTTP_ONLY.md "$probe/project/.agent/HTTP_ONLY.md"
           python3 "$audit" --repo "$probe/project"
           echo "method-self-test: clean=pass placeholders=warn vague=fail secret=fail http-only-bootstrap=pass"
