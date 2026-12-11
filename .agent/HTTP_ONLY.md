@@ -102,11 +102,29 @@ GET /repos/moamenessamseja-web/<REPO>/actions/runs/<RUN_ID>/artifacts
 ```
 
 ## 8. New app from the template (HTTP only, no git)
+Create the repository:
 ```
 POST /repos/moamenessamseja-web/Flutter-App-Template/generate
 {"owner":"moamenessamseja-web","name":"<app-lowercase-hyphens>","private":false}
 ```
-Wait a few seconds, then continue from step 2 (branch) on the new repo. The template already contains `build-apk.yml` (pinned Flutter), `AGENTS.md`, and a minimal app. Pick the Dart package name first — it becomes `com.moamen.<name>` and cannot change after first install.
+Wait a few seconds, then initialize identity on a feature branch **before any APK build or install**:
+```
+GET  /repos/moamenessamseja-web/<APP>/git/ref/heads/main
+POST /repos/moamenessamseja-web/<APP>/git/refs
+{"ref":"refs/heads/agent/bootstrap","sha":"<main commit sha>"}
+POST /repos/moamenessamseja-web/<APP>/actions/workflows/initialize-app.yml/dispatches
+{"ref":"agent/bootstrap","inputs":{"package_name":"<lowercase_snake_case>","launcher_label":"<human app name>","org":"com.moamen"}}
+```
+The `Initialize App` workflow runs the same validated `tool/rename_app.sh` on GitHub Actions, commits the app identity and resets the template's sample `.ops/` history on that branch. It refuses `main`. Poll:
+```
+GET /repos/moamenessamseja-web/<APP>/actions/runs?branch=agent/bootstrap&per_page=10
+```
+Select the latest `workflow_dispatch` run for `Initialize App`; wait for `status=completed` and `conclusion=success`. Then re-read:
+```
+GET /repos/moamenessamseja-web/<APP>/git/ref/heads/agent/bootstrap
+```
+Use the returned branch head as the base for the next task/PR. Do not trust the run's original `head_sha` as the post-workflow commit: the workflow itself creates a new commit.
+Choose `package_name` and `launcher_label` with the owner before dispatch. The applicationId becomes `<org>.<package_name>` (default `com.moamen.<package_name>`) and cannot change after the first install. Never build/install before initialization.
 
 ## 9. Rules that do NOT change in HTTP-only mode
 - Never commit to / push `main`. Always `agent/<task>` branch + PR.
