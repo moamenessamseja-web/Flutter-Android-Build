@@ -46,8 +46,8 @@ One concern per commit. For several files in one commit, use the Git Data flow i
 ## 4. Write MULTIPLE files in one commit (Git Data API)
 ```
 # (a) one blob per file
-POST /repos/moamenessameja-web/<REPO>/git/blobs
-     {"content":"<file content, plain utf-8>","encoding":"utf-8"}    → blob.sha
+POST /repos/moamenessamseja-web/<REPO>/git/blobs
+     {"content":"<file content, plain utf-8>","encoding":"utf-8"}   → blob.sha
 
 # (b) tree, base_tree = the branch's current tree sha (from the ref object, field .object.sha then GET /git/commits/<sha> → .tree.sha)
 POST /repos/moamenessamseja-web/<REPO>/git/trees
@@ -57,8 +57,8 @@ POST /repos/moamenessamseja-web/<REPO>/git/trees
      ]}                                                              → tree.sha
 
 # (c) commit
-POST /repos/moamenessameja-web/<REPO>/git/commits
-     {"message":"<why>","tree":"<tree sha>","parents":["<parent commit sha>"]}    → commit.sha
+POST /repos/moamenessamseja-web/<REPO>/git/commits
+     {"message":"<why>","tree":"<tree sha>","parents":["<parent commit sha>"]}  → commit.sha
 
 # (d) move the branch
 PATCH /repos/moamenessamseja-web/<REPO>/git/refs/heads/agent/<short-task>
@@ -73,7 +73,7 @@ POST /repos/moamenessamseja-web/<REPO>/pulls
 ```
 Must be created with the agent's PAT (not `GITHUB_TOKEN`) or CI will not start.
 
-## 6. Trigger / watch the build (equivalent of `hh_ci.sh push-run + wait`)
+## 6. Trigger / watch the build (equivalent of gh_ci.sh push-run + wait)
 ```
 # dispatch (only if no PR trigger, e.g. you pushed without PR)
 POST /repos/moamenessamseja-web/<REPO>/actions/workflows/build-apk.yml/dispatches
@@ -103,7 +103,8 @@ GET /repos/moamenessamseja-web/<REPO>/actions/runs/<RUN_ID>/artifacts
 
 ## 8. New app from the template (HTTP only, no git)
 ```
-POST /repos/moamenessamseja-web/Flutter-App-Template/generate{"owner":"moamenessamseja-web","name":"<app-lowercase-hyphens>","private":false}
+POST /repos/moamenessamseja-web/Flutter-App-Template/generate
+{"owner":"moamenessamseja-web","name":"<app-lowercase-hyphens>","private":false}
 ```
 Wait a few seconds, then continue from step 2 (branch) on the new repo. The template already contains `build-apk.yml` (pinned Flutter), `AGENTS.md`, and a minimal app. Pick the Dart package name first — it becomes `com.moamen.<name>` and cannot change after first install.
 
@@ -111,10 +112,9 @@ Wait a few seconds, then continue from step 2 (branch) on the new repo. The temp
 - Never commit to / push `main`. Always `agent/<task>` branch + PR.
 - One concern per commit; commit message says *why* and states what was not run locally.
 - Red build: read the failure annotation, fix on the same branch, push, wait. **Three failures with the same cause → stop and report.**
-- Report in Arabic, exactly these: repo+PR links, branch, **commit SHA built**, run link, APk download place (run page → Artifacts → android-apk), applicationId, size, signing fingerprint, what was verified vs not, open decisions.
-- Verification ladder: read code → local sanity (YAML
-/bracket balance by eye) → cI green → artifact inspected → owner device-confirmed. Never claim a level you did not reach.
-- Ladder unchanged: an HTTP commit is not a green build, and a green build is not "works." Report the level you reached.
+- Report in Arabic, exactly these: repo+PR links, branch, **commit SHA built**, run link, APK download place (run page → Artifacts → android-apk), applicationId, size, signing fingerprint, what was verified vs not, open decisions.
+- Verification ladder: read code → local sanity (YAML/bracket balance by eye) → CI green → artifact inspected → owner device-confirmed. Never claim a level you did not reach.
+- Ladder unchanged: an HTTP commit is not a green build, and a green build is not "works". Report the level you reached.
 - Match the run's `head_sha` to the commit you wrote before trusting `success`.
 - Stop gate without bash (equivalent of `stop_gate.py`): before saying "done", confirm through the API that `.agent/IMPLEMENTATION_STATE.md`, `HANDOFF.md` and `CHANGELOG.md` changed in this session's commits (`GET /commits/<sha>` lists the files), that the branch head on GitHub is your last commit, and that STATE carries today's date.
 
