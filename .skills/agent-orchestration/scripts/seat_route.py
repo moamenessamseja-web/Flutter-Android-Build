@@ -6,11 +6,13 @@ no tiers, no roles, no capabilities. The owner keeps the seat-to-model mapping o
 Seats are tried in registry order, skipping those whose cooldown is open.
 
 Usage:
-  python3 seat_route.py [--repo .] [--task T-07] [--failure daily|429|timeout|5xx]
-                        [--seat seatB --record] [--json] [--repo-name owner/name]
+  python3 seat_route.py [--repo .] [--task T-07] [--failure daily|429|timeout|5xx|unknown]
+                        [--seat seatB --record | --seat seatB --clear] [--json] [--repo-name owner/name]
 
---record appends the failure to <ops-dir>/SEAT_FAILURES.log so the next routing skips a dead seat.
-Cooldown windows: daily limit -> 24 h, 429 -> 30 min, timeout -> 15 min, 5xx -> 15 min.
+--record appends the failure to <ops-dir>/SEAT_FAILURES.log and skips that seat immediately.
+--clear records an owner-confirmed success, clearing older cooldowns for that seat.
+Cooldown windows: daily limit -> 24 h, 429 -> 30 min, timeout/5xx/unknown -> 15 min.
+If several failures remain active, the longest remaining cooldown wins.
 
 Legacy v1 registries ({"roles": ..., "seats": {id: spec}}) still route by --role, unchanged.
 """
@@ -28,7 +30,11 @@ COOLDOWN_HOURS = {"daily": 24.0, "429": 0.5, "timeout": 0.25, "5xx": 0.25, "unkn
 REASONS = ("daily", "429", "timeout", "5xx", "unknown")
 
 PROMPT_V2 = (
-    "نفّذ المهمة {task} في المستودع {repo}. اقرأ AGENTS.md ثم LANGUAGE_POLICY.md ثم البطاقة: {card_url}. "
+    "نفّذ المهمة {task} في المستودع {repo}. قبل فتح البطاقة أو تعديل أي ملف، اقرأ بوابة Flutter-Android-Build: "
+    ".agent/README.md ثم .skills/engineer-in-charge/SKILL.md كاملًا أولًا. "
+    "فعّل .skills/flutter-ci-engineering/SKILL.md لكل عمل Flutter/Android/CI، و.skills/design/SKILL.md لأعمال UI/UX، "
+    "و.skills/agent-orchestration/SKILL.md للمقاعد و.ops والـledger والـfailover. "
+    "إذا لم يتوفر bash/git، اتبع .agent/HTTP_ONLY.md حرفيًا. بعد ذلك اقرأ AGENTS.md وLANGUAGE_POLICY.md ثم البطاقة: {card_url}. "
     "اعمل على الفرع {branch} فقط، داخل lane البطاقة، ولا تلمس المسارات المجمّدة ولا main. "
     "حدّث واجهة بطاقتك في نفس الـPR وافتحه بسطر Ops-Task: {task}. الملفات غير التقنية بالعربية. "
     "عند انتهاء الرصيد اكتب resume_hint في البطاقة قبل التوقف."
@@ -86,21 +92,32 @@ def parse_stamp(text):
 
 
 def seat_is_cooling(failures, seat, now):
-    """True when the seat failed recently with a reason whose cooldown has not expired."""
-    last = None
+    """Use the longest still-active cooldown after the latest explicit success."""
+    events = []
     for entry in failures:
         if entry.get("seat") != seat:
             continue
         when = parse_stamp(entry.get("stamp", ""))
-        if when is None:
-            continue
-        if last is None or when > last[0]:
-            last = (when, entry.get("reason", "unknown"))
-    if last is None:
+        if when is not None:
+            events.append((when, entry.get("reason", "unknown")))
+    if not events:
         return False, 0.0
-    hours = COOLDOWN_HOURS.get(last[1], 0.25)
-    remaining = (now - last[0]).total_seconds() / 3600.0
-    return remaining < hours, hours - remaining
+
+    latest_success = max(
+        (when for when, reason in events if reason == "success"),
+        default=None,
+    )
+    active = [
+        (when, reason) for when, reason in events
+        if reason != "success" and (latest_success is None or when > latest_success)
+    ]
+    remaining_hours = [
+        COOLDOWN_HOURS.get(reason, COOLDOWN_HOURS["unknown"])
+        - (now - when).total_seconds() / 3600.0
+        for when, reason in active
+    ]
+    remaining = max(remaining_hours, default=0.0)
+    return remaining > 0, max(0.0, remaining)
 
 
 def remote_name(repo):
@@ -147,7 +164,8 @@ def main():
     ap.add_argument("--task", default="")
     ap.add_argument("--failure", default="unknown", choices=REASONS)
     ap.add_argument("--seat", default="", help="the seat that just failed (used with --record)")
-    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--record", action="store_true", help="record a failure and route around that seat immediately")
+    ap.add_argument("--clear", action="store_true", help="record an explicit successful probe/use and clear older cooldowns for --seat")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo-name", default="")
     ap.add_argument("--base-branch", default="main")
@@ -161,13 +179,22 @@ def main():
     failures = parse_failures(ops_dir / "SEAT_FAILURES.log")
     now = datetime.datetime.now(datetime.timezone.utc)
 
-    if args.record:
+    if args.record and args.clear:
+        print("--record and --clear cannot be used together.", file=sys.stderr)
+        return 2
+    if (args.record or args.clear) and not args.seat:
+        print("--seat is required with --record or --clear.", file=sys.stderr)
+        return 2
+    if args.record or args.clear:
         log = ops_dir / "SEAT_FAILURES.log"
         log.parent.mkdir(parents=True, exist_ok=True)
+        reason = "success" if args.clear else args.failure
         with log.open("a", encoding="utf-8") as fh:
             fh.write("%s seat=%s role=%s task=%s reason=%s\n" % (
-                now.strftime("%Y-%m-%dT%H:%M:%SZ"), args.seat or "-", args.role or "-",
-                args.task or "-", args.failure))
+                now.strftime("%Y-%m-%dT%H:%M:%SZ"), args.seat, args.role or "-",
+                args.task or "-", reason))
+        # Re-read after the write: --record must skip the failed seat in this same invocation.
+        failures = parse_failures(log)
 
     repo_name = args.repo_name or remote_name(repo) or "owner/repo"
     card_url = ("https://raw.githubusercontent.com/%s/%s/.ops/tasks/%s.md"
@@ -232,6 +259,8 @@ def main():
                           "registry": registry_path}, indent=2, ensure_ascii=False))
         return 0
     print("SEAT     : " + picked)
+    if args.clear:
+        print("CLEARED  : " + args.seat + " marked successful; older cooldowns cleared")
     for seat_id, why in skipped:
         print("SKIPPED  : " + seat_id + " (" + why + ")")
     print("BRANCH   : " + ctx["branch"])

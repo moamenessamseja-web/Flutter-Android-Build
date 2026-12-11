@@ -81,12 +81,27 @@ check_exit "gate is inactive without cards" 0 "$PY" "$SCRIPTS/ops_gate.py" --rep
 echo "== seat router (v2: anonymous seats) =="
 cp "$ROOT/.skills/agent-orchestration/assets/seats.json" "$WORK/app/.ops/seats.json"
 check_contains "router picks the first seat" "SEAT     : seatA" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
-$PY "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02 --seat seatA --failure daily --record > /dev/null 2>&1
-check_contains "router skips the dead seat" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "recording a failure routes around that seat immediately" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02 --seat seatA --failure daily --record
+check_contains "router skips the dead seat on the next call" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
 check_contains "router prints the paste prompt" "Ops-Task: T-02" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
 check_contains "router prints the resume instruction" "RESUME" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
 check_contains "router ignores --role for v2 (old callers keep working)" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --role worker --repo "$WORK/app" --task T-02
 check_contains "router suggests the seat branch" "agent/seatB/T-02" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prompt requires Engineering in Charge first" "engineer-in-charge/SKILL.md" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prompt activates Flutter CI" "flutter-ci-engineering/SKILL.md" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prompt activates Design" "design/SKILL.md" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prompt activates Agent Orchestration" "agent-orchestration/SKILL.md" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+check_contains "router prompt includes HTTP-only fallback" ".agent/HTTP_ONLY.md" "$PY" "$SCRIPTS/seat_route.py" --repo "$WORK/app" --task T-02
+
+COOL="$WORK/cooldown"
+mkdir -p "$COOL/.ops/tasks"
+cp "$ROOT/.skills/agent-orchestration/assets/seats.json" "$COOL/.ops/seats.json"
+printf "%s seat=seatA task=T-02 reason=daily\n" "$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)" > "$COOL/.ops/SEAT_FAILURES.log"
+printf "%s seat=seatA task=T-02 reason=timeout\n" "$(date -u -d '20 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" >> "$COOL/.ops/SEAT_FAILURES.log"
+check_contains "a short later failure cannot erase a daily cooldown" "SEAT     : seatB" "$PY" "$SCRIPTS/seat_route.py" --repo "$COOL" --task T-02
+check_contains "explicit success clears older cooldowns" "SEAT     : seatA" "$PY" "$SCRIPTS/seat_route.py" --repo "$COOL" --task T-02 --seat seatA --clear
+check_fails "record requires an explicit seat id" "--seat is required" "$PY" "$SCRIPTS/seat_route.py" --repo "$COOL" --task T-02 --record
+check_fails "clear requires an explicit seat id" "--seat is required" "$PY" "$SCRIPTS/seat_route.py" --repo "$COOL" --task T-02 --clear
 
 V1="$WORK/v1"; mkdir -p "$V1/.ops/tasks"
 printf '{"version":1,"seats":{"alpha":{"tier":"A"},"beta":{"tier":"A"}},"roles":{"worker":{"chain":["alpha","beta"],"prompt":"Execute task {task}"}}}\n' > "$V1/.ops/seats.json"

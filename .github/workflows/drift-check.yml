@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - ".agent/**"
+      - ".skills/agent-orchestration/**"
+      - ".github/workflows/drift-check.yml"
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -28,12 +30,16 @@ jobs:
       - name: Fetch template main copies and diff
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tpl/.github/workflows" "$RUNNER_TEMP/tpl/.agent"
+          mkdir -p "$RUNNER_TEMP/tpl/.github/workflows" "$RUNNER_TEMP/tpl/.agent" "$RUNNER_TEMP/tpl/.ops" "$RUNNER_TEMP/app/.ops" "$RUNNER_TEMP/app/lib/features/seats"
           raw="https://raw.githubusercontent.com/moamenessamseja-web/Flutter-App-Template/main"
           curl -fsSL "$raw/.github/workflows/build-apk.yml" -o "$RUNNER_TEMP/tpl/.github/workflows/build-apk.yml"
           curl -fsSL "$raw/.agent/HTTP_ONLY.md" -o "$RUNNER_TEMP/tpl/.agent/HTTP_ONLY.md"
+          curl -fsSL "$raw/.ops/seats.json" -o "$RUNNER_TEMP/tpl/.ops/seats.json"
+          app_raw="https://raw.githubusercontent.com/moamenessamseja-web/control-room/main"
+          curl -fsSL "$app_raw/.ops/seats.json" -o "$RUNNER_TEMP/app/.ops/seats.json"
+          curl -fsSL "$app_raw/lib/features/seats/seat_registry.dart" -o "$RUNNER_TEMP/app/lib/features/seats/seat_registry.dart"
           python3 - <<'PYDIFF'
-          import difflib, pathlib, sys
+          import difflib, pathlib, sys, json, re, os
           gw = pathlib.Path('.')
           tpl = pathlib.Path(__import__('os').environ['RUNNER_TEMP']) / 'tpl'
           def read(p): return p.read_text(encoding='utf-8').splitlines(keepends=True)
@@ -45,6 +51,19 @@ jobs:
           # HTTP_ONLY.md: byte-identical.
           a = read(gw / '.agent/HTTP_ONLY.md'); b = read(tpl / '.agent/HTTP_ONLY.md')
           if a != b: fail('.agent/HTTP_ONLY.md differs from gateway', a, b, 'gateway/.agent/HTTP_ONLY.md', 'template/.agent/HTTP_ONLY.md')
+          # Seat registry: gateway is canonical; template, Control Room and Dart seat order must agree.
+          run_temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          gw_seats = json.loads((gw / '.skills/agent-orchestration/assets/seats.json').read_text(encoding='utf-8'))['seats']
+          tpl_seats = json.loads((tpl / '.ops/seats.json').read_text(encoding='utf-8'))['seats']
+          app_seats = json.loads((run_temp / 'app/.ops/seats.json').read_text(encoding='utf-8'))['seats']
+          dart = (run_temp / 'app/lib/features/seats/seat_registry.dart').read_text(encoding='utf-8')
+          match = re.search(r"static const List<String> seatIds = <String>\[(.*?)\];", dart, re.S)
+          dart_seats = re.findall(r"'([^']+)'", match.group(1)) if match else []
+          as_lines = lambda value: (json.dumps(value, indent=2) + "\n").splitlines(keepends=True)
+          if gw_seats != tpl_seats: fail('template .ops/seats.json differs from gateway registry', as_lines(gw_seats), as_lines(tpl_seats), 'gateway seats', 'template seats')
+          if gw_seats != app_seats: fail('Control Room .ops/seats.json differs from gateway registry', as_lines(gw_seats), as_lines(app_seats), 'gateway seats', 'Control Room seats')
+          if gw_seats != dart_seats: fail('Control Room SeatRegistry.seatIds differs from gateway registry', as_lines(gw_seats), as_lines(dart_seats), 'gateway seats', 'Control Room Dart ids')
+          print('seat-registry-check: gateway, template and Control Room ids/order match')
           # build-apk.yml: remove only the two documented intentional caller differences from the template copy.
           a = read(gw / '.agent/templates/build-apk.yml'); b = read(tpl / '.github/workflows/build-apk.yml')
           pre = '      pre_build_command: "bash tool/ci_android.sh"   # launcher label + optional native features (tool/android_label.txt, tool/android_features.txt)\n'
