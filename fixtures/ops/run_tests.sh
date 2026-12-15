@@ -119,6 +119,9 @@ echo "== init =="
 INIT="$WORK/init"
 mkdir -p "$INIT"
 check_exit "init_ops creates the layer" 0 "$PY" "$SCRIPTS/init_ops.py" --repo "$INIT" --project "Demo App"
+check_exit "init_ops installs the optional caller and preserves existing files" 0 "$PY" "$SCRIPT_DIR/test_init_ops.py"
+check_exit "PR task filter accepts only one exact task declaration" 0 "$PY" "$SCRIPT_DIR/test_ops_task_filter.py"
+check_exit "caller conditions gate PRs and ledger runs by task/merge status" 0 "$PY" "$SCRIPT_DIR/test_ops_caller.py"
 for f in .ops/README.md .ops/PLAN.md .ops/frozen.txt .ops/seats.json .ops/SEAT_FAILURES.log .ops/tasks/.gitkeep; do
   if [ -e "$INIT/$f" ]; then pass "init created $f"; else fail "init missed $f"; fi
 done

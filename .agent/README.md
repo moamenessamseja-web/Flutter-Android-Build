@@ -9,12 +9,12 @@ Reusable engineering rules, skills and CI for all of the owner's repositories (m
 1. **Get this repository** (public, no token needed): `git clone --depth 1 https://github.com/moamenessamseja-web/Flutter-Android-Build.git "${TMPDIR:-/tmp}/gateway"`. Below, `$GW` is that directory (Android/Termux has no `/tmp`; `$TMPDIR` is the writable temp dir). (Details and alternatives: `ACCESS.md`.)
 2. **Read this file**, then `ACCESS.md` if you must push/open PRs/dispatch workflows.
 3. **Read the Engineering in Charge skill first and fully:** `$GW/.skills/engineer-in-charge/SKILL.md` (then the references it points to, only as deep as the task needs). It defines how you work; do not re-derive its conclusions.
-4. **Pick the other skills** from the table below.
-5. **Inspect the target repository** before changing anything. Never assume it is a standard Flutter project or that it shares another project's architecture.
-   Start gate: `bash $GW/.skills/engineer-in-charge/scripts/orient.sh <target-repo-dir>`.
-   No `.agent/` there yet? `python3 $GW/.skills/engineer-in-charge/scripts/init_agent.py --project "<name>" --stack "Flutter/Android" --repo <target-repo-dir>` (copies the templates, never overwrites existing files), then fill `BRIEF.md` with the owner's words verbatim.
-6. **Implement** in small verified steps on a branch (never on the default branch).
-7. **Deliver** (full recipe in `RUN.md`): commit -> push branch -> open a Pull Request -> the target's caller workflow builds the APK through the central reusable workflow -> report PR link, run result, artifact name, and what is NOT verified.
+4. **Pick the matching skills** from the table below. For Flutter, read `flutter-ci-engineering`; activate Design only for product/UI work.
+5. **Select and inspect the target app/repository** before changing anything. For a new app, agree with the owner on the repository/app name and the irreversible identity (`pubspec` package name, organization, resulting applicationId, and launcher label) before creating/building/installing it. Never infer an identity choice.
+6. **Preserve the request:** copy the owner's idea and full brief verbatim into the target app's `.agent/BRIEF.md`; do not summarize, translate, or silently narrow it. Run the start gate: `bash $GW/.skills/engineer-in-charge/scripts/orient.sh <target-repo-dir>`. No app `.agent/` yet? Run `python3 $GW/.skills/engineer-in-charge/scripts/init_agent.py --project "<name>" --stack "Flutter/Android" --repo <target-repo-dir>` (copies templates without overwriting existing files), then populate the app's memory. This central gateway is **instructions only**; never create app memory/state here.
+7. **Default is one agent with the target app's `.agent/` memory.** There is no required Ops card or `.ops/` setup. Only when the owner wants actual parallel task ownership / conflict reduction, explicitly opt in with `python3 $GW/.skills/agent-orchestration/scripts/init_ops.py --repo <target-repo-dir> --project "<name>"`. It preserves existing files and installs the optional caller if absent.
+8. **Implement** in small verified steps on a feature branch (never on the default branch); test the change.
+9. **Deliver** (full recipe in `RUN.md`): push branch -> open a Pull Request -> let the target's caller workflow run CI -> report PR link, built commit/run result, artifact name, and what is NOT verified. No card is needed for ordinary work.
    Stop gate before reporting: `python3 $GW/.skills/engineer-in-charge/scripts/stop_gate.py` (run inside the target repo) must print `HANDOFF OK`.
 
 ## Skills and when to activate each
@@ -23,7 +23,7 @@ Reusable engineering rules, skills and CI for all of the owner's repositories (m
 | `engineer-in-charge` | **Always, at the start of any task** on any code project; also when work loops, is unverified, or "looks done but doesn't work". | `SKILL.md` |
 | `flutter-ci-engineering` | Flutter/Android work where builds happen on GitHub Actions (no local SDK): APK builds, CI failures, black-screen/dependency drift, handoff/state files. | `SKILL.md` |
 | `design` | Product discovery, information architecture, visual hierarchy/language, component composition, UX flows/states, design critique, and Flutter UI implementation. | `SKILL.md` -> `DESIGN.md` -> task-relevant `references/` and `templates/` |
-| `agent-orchestration` | Running **several** agents (free accounts, different models, some without git or MCP) on one project: who does what, the task queue, the lane and frozen-path gate, and what happens when a seat runs out of credits mid-task. | `SKILL.md` |
+| `agent-orchestration` | Only when the owner opts into parallel agents to reduce conflicts or coordinate handoffs: task queue, ownership lanes, gate and failover. It is not a prerequisite for single-agent work. | `SKILL.md` |
 
 Notes on `flutter-ci-engineering`: its `references/manager-assistant.md` contains facts about one specific project (`manager-assistant-ready`); use it only for that repository. It uses the shared scripts in `engineer-in-charge/scripts/` (`gh_ci.sh`, gates). It assumes a caller workflow named `build-apk.yml` (see README "Connect another Flutter repository"). Read build results with `gh_ci.sh result <branch>`; the central workflow publishes annotations and artifacts, not releases.
 

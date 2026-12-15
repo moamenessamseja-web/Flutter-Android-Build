@@ -1,0 +1,53 @@
+# Optional caller for apps that deliberately initialize the multi-agent Ops layer.
+# Ordinary single-agent PRs need no Ops card and run no Ops gate or ledger.
+name: Ops
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review, closed]
+  workflow_dispatch:
+    inputs:
+      gateway_ref:
+        description: "Gateway tag used by the reusable Ops workflows and task filter."
+        required: true
+        type: string
+        default: "v1.3.1"
+
+permissions:
+  contents: read
+
+jobs:
+  ops-task:
+    name: Detect an explicit Ops task
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      task_id: ${{ steps.filter.outputs.task_id }}
+    steps:
+      - name: Filter for one exact Ops-Task declaration
+        id: filter
+        env:
+          GATEWAY_REF: ${{ inputs.gateway_ref || 'v1.3.1' }}
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/$GATEWAY_REF/.skills/agent-orchestration/scripts/ops_task_filter.py" \
+            -o "$RUNNER_TEMP/ops_task_filter.py"
+          python3 "$RUNNER_TEMP/ops_task_filter.py" --event "$GITHUB_EVENT_PATH" --output "$GITHUB_OUTPUT"
+
+  ops-gate:
+    name: Ops task contract
+    needs: ops-task
+    if: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' && needs.ops-task.outputs.task_id != '' }}
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.3.1
+    with:
+      gateway_ref: v1.3.1
+
+  ops-ledger:
+    name: Publish the Ops ledger
+    needs: ops-task
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && needs.ops-task.outputs.task_id != '') }}
+    permissions:
+      contents: write
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.3.1
+    with:
+      gateway_ref: v1.3.1
