@@ -1,13 +1,27 @@
-# BACKLOG — what is left (priority order), 2026-12-09
+# BACKLOG — ما تبقى، مع سجل الموجات، 2026-12-15
 
-Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
+Legend: [open] لم يبدأ · [partial] أُنجز بعضه · [manual] تحقق يدويًا لا آليًا · [implemented, not yet verified] نُفّذ ولم يتحقق بعد · [done] اكتمل بدليل التحقق المحدد.
+
+## موجة 2026-12-15 — جعل Ops اختيارية وتوحيد مسار اللغة
+
+حالة التغييرات التالية: **implemented but unverified**. لا توجد نتيجة `CI` خضراء لهذه الفروع، ولا `Pull Request`، ولا دمج. وجود tag `v1.3.1` على `main` سابق لهذه الموجة؛ التغييرات أدناه غير منشورة في tag.
+
+1. [implemented, not yet verified] **بوابة Flutter هي المسار الافتراضي:** فكرة المالك وbrief كما هما، اختيار هوية التطبيق معه، قراءة البوابة والمهارات المناسبة، إعداد `.agent/` في مستودع التطبيق، ثم `feature branch` و`Pull Request` و`CI`. لا تتطلب هذه الخطوات `.ops/` أو بطاقة أو `ledger`.
+2. [implemented, not yet verified] **Ops اختيارية:** `init_ops.py` يضيف ملفات الطبقة وcaller عند اختياره ويحافظ على الملفات الموجودة. فحص العقد لا يطبق إلا على تصريح واحد صحيح `Ops-Task: T-xx`. تحديث `ledger` يكون بعد دمج بطاقة معلّمة أو يدويًا عند الحاجة.
+3. [implemented, not yet verified] **سياسة لغة التطبيق:** اختيار اللغة داخل التطبيق يتبع `Locale` والاتجاه، ولا يغير لغة الجهاز أو تطبيقًا آخر. تشير أمثلة Facebook وMANUS إلى إعداداتهما الرسمية. يعتمد خيار Android لكل تطبيق على دعم التطبيق والنظام.
+4. [implemented, not yet verified] **بوابة HTTP-only:** نسخة `.agent/HTTP_ONLY.md` في البوابة نُسخت حرفيًا من ملف القالب لتلبية drift check.
+
+**نقاط الفروع والاختبارات المحلية في 2026-12-15:**
+- بوابة `Flutter-Android-Build`: الفرع `agent/ops-optional-language`، checkpoint `ef4859d03baa3acc7bef7570aa8e1b65b2cef303`. شُغّل `bash fixtures/ops/run_tests.sh` محليًا: **46/46** ناجحة.
+- قالب `Flutter-App-Template`: الفرع `agent/ops-optional-language`، checkpoint `b7ac77ac7ee89f6f958fa3f856b4377f93dd7028`. شُغّل `bash tool/ci_android_selftest.sh` محليًا: **41/41** ناجحة.
+- نتائج الاختبارات محلية فقط؛ لا تُحوّل حالة الموجة إلى `[done]` قبل تحقق `CI` وفتح `Pull Request` ودمجه.
 
 ## Multi-seat orchestration layer (v1.2.0 → v1.3.1 waves)
 1. [done] **Ops layer in the gateway:** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (33 checks). Evidence: self-test green, `Ops self-test` green on the PR, gate green from a second repository, and a probe PR rejected for touching a file outside its lane.
-2. [done] **The layer ships with every new app:** the template carries `.ops/` and `ops.yml` (merged in Flutter-App-Template #11).
+2. [done — historical default, superseded on the current feature branch] **The earlier template shipped the layer with every new app:** `.ops/` and `ops.yml` were merged in Flutter-App-Template #11. The 2026-12-15 feature branch changes the default to opt-in; it is not merged or released yet.
 3. [done] **Tag and repoint:** `v1.2.0` published (Release on the gateway); the template caller repoints from the gateway branch to the tag - merged (template #13), and `main` now equals the tag tree.
 4. [done] **Protected-branch defect (found by the merge):** the ledger job could not commit to `main` (`GH006`). Fixed: the ledger is published on the `ops-ledger` branch, one commit per run, never force-pushed; the default branch stays protected. Live proof: the `Ops` job on the template's `main` is green and the queue is published (tip `daa79404`).
-5. [open] **First real card on a real app:** run one task end to end (architect card → worker seat → gate → merge → ledger regenerates) and record the run ids here. This is card T-02 in the template.
+5. [open] **Optional Ops end-to-end experiment:** if the owner opts in, run one card on a real app (architect card → worker seat → gate → owner merge → ledger regenerates) and record the run ids. This is separate from the `AppLanguage.code` defect and is not a prerequisite for its fix; fixture T-02 remains only to exercise ledger behavior.
 6. [open] **Measure the unmeasured seats:** most of the anonymous ids (seatB … seatL) have no probe row yet. Probe = create a branch, commit one file, open a PR, green build; the owner records the result privately. Until then the router warns before handing that seat a writing task.
 
 ## Gateway

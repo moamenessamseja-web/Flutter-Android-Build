@@ -1,4 +1,23 @@
-# STATUS — where the gateway stands (2026-12-09)
+# STATUS — حالة البوابة، 2026-12-15
+
+## الحالة الحالية — 2026-12-15
+
+الإصدار `v1.3.1` موجود على `main` من قبل هذه الموجة. تغييرات جعل Ops اختيارية وتحديث التوجيه اللغوي موجودة على فرعين ولم تُنشر في tag.
+
+| المستودع | الفرع وcheckpoint | الاختبار المحلي | الحالة |
+|---|---|---|---|
+| `Flutter-Android-Build` | `agent/ops-optional-language` — `ef4859d03baa3acc7bef7570aa8e1b65b2cef303` | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | implemented but unverified |
+| `Flutter-App-Template` | `agent/ops-optional-language` — `b7ac77ac7ee89f6f958fa3f856b4377f93dd7028` | `bash tool/ci_android_selftest.sh` — **41/41** ناجحة | implemented but unverified |
+
+شُغّل الاختباران محليًا في 2026-12-15. تشغيل [Build APK #49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) فشل كما كان متوقعًا على SHA `9256b90c7638d7bcb796a841f0a05eb56214002b` لأن اختبار التبديل الحي كشف الحالة العامة غير التفاعلية؛ هذا إثبات RED فقط، وليس فشلًا في التنفيذ الجديد. لا يوجد `CI` أخضر لهذه الفروع، ولا `Pull Request`، ولا `merge` بعد. لذلك لا تُسجّل تغييرات الموجة على أنها `done`. نتائج الاختبارات المحلية لا تثبت قبولها في `CI`.
+
+المسار الافتراضي للتطبيق يبدأ بفكرة المالك وbrief كما هما، واختيار هوية التطبيق معه، ثم قراءة بوابة Flutter والمهارات المناسبة وإعداد `.agent/` في مستودع التطبيق. بعد ذلك يكون العمل على `feature branch` ثم `Pull Request` و`CI`. لا يلزم `.ops/` أو بطاقة أو `ledger`.
+
+طبقة Ops دليل متقدم اختياري عند طلب التوازي أو وجود حاجة عملية. عند تشغيل `init_ops.py` يضيف الملفات المختارة ويحافظ على الموجود. لا يُفحص عقد المهمة إلا عند تصريح صحيح `Ops-Task: T-xx`. يُحدّث `ledger` بعد دمج بطاقة معلّمة أو يدويًا عند الحاجة.
+
+اختيار لغة التطبيق يخص التطبيق نفسه ويتبع `Locale` واتجاه النص، ولا يغيّر لغة الجهاز أو تطبيق آخر. أمثلة Facebook وMANUS تخص إعدادات اللغة الرسمية لكل تطبيق. خيار Android للغة كل تطبيق يتوفر بحسب دعم التطبيق والنظام.
+
+حالة التطبيق وذاكرته تُحفظ في مستودع التطبيق. هذا المستودع المركزي يقتصر على التعليمات؛ لا تنشئ هنا `.agent/IMPLEMENTATION_STATE.md` أو ذاكرة تطبيق.
 
 **Read this first if you are a new conversation (any Claude model) asked to continue or maintain this gateway.**
 The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agents working on *other* repositories are in `.agent/README.md`.
@@ -10,7 +29,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 | `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md`, and the `.ops/` execution layer | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its build caller pins gateway `v1.1.1`, its ops caller pins `v1.3.1`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
 | `addadi` | the first real app (Ɛaddady / عَدّادي): reference implementation of everything | Phase 1 + 2 finished, merged, tag `phase2-paused-2026-11-16`, last code commit `5520f0b`, installed and approved by the owner |
 
-## Current wave — multi-seat orchestration layer (v1.2.0 → v1.3.1)
+## الموجة السابقة — طبقة التنسيق متعددة المقاعد (v1.2.0 → v1.3.1)
 
 **Why:** the owner runs several free AI agents from a phone and needs them to work on one Flutter project without losing work when a seat runs out of credits mid-task, and without two agents writing incompatible features. Three separate brain-storms (phases vs vertical slices vs cards) were reconciled into one design: cards own the work, the ledger owns the order, the CI owns the judgement, the owner owns the merge.
 
@@ -22,7 +41,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 - `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): anonymous seats, coordination, the quota-death protocol, the daily loop.
 - `fixtures/ops/` — a fake app and the self-test (`bash fixtures/ops/run_tests.sh`).
 
-**What the app repository holds:** `.ops/` (PLAN, task cards, seats, frozen paths) and `.github/workflows/ops.yml` calling the two gateway workflows. The state lives with the app; the scripts live in the gateway.
+**وصف تاريخي لقالب التطبيق في تلك الموجة:** كان مستودع التطبيق يحمل `.ops/` و`.github/workflows/ops.yml`. فرع القالب الحالي يجعل إعداد Ops اختياريًا؛ لم يُدمج هذا التغيير بعد. حالة التطبيق وذاكرته تبقيان في مستودع التطبيق.
 
 **Evidence:**
 - The self-test reports **33 passed, 0 failed** locally (python 3.11); the `Ops self-test` workflow on the gateway PR is **green**. The language-ratio and tool self-tests live in the template's `Script check` job (its own 32-check self-test).

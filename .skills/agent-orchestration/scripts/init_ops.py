@@ -58,6 +58,9 @@ def main():
     caller = (GATEWAY / ".agent/templates/ops.yml").read_text(encoding="utf-8")
     write(repo / ".github/workflows/ops.yml", caller, report)
 
+    task_filter = (SKILL / "scripts/ops_task_filter.py").read_text(encoding="utf-8")
+    write(repo / ".github/scripts/ops_task_filter.py", task_filter, report)
+
     tasks = ops_dir / "tasks"
     if not tasks.is_dir():
         tasks.mkdir(parents=True, exist_ok=True)

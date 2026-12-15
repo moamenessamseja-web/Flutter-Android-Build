@@ -16,7 +16,7 @@ This skill is for a project where the owner wants actual parallel task ownership
 
 When the owner explicitly opts in, initialize the layer in the target app repository:
 `python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"`
-The initializer creates missing `.ops/` files and copies the optional caller from the gateway's `.agent/templates/ops.yml`; it never replaces existing files. Review an existing caller separately because it is intentionally left untouched.
+The initializer creates missing `.ops/` files, copies the optional caller from the gateway's `.agent/templates/ops.yml`, and installs the task-filter helper at `.github/scripts/ops_task_filter.py`; it never replaces existing files. The caller checks out the app repository and runs that local helper, so it does not depend on the helper existing in a released gateway tag. Review any existing caller or helper separately because they are intentionally left untouched.
 
 Only after initialization, the 60-second start is:
 1. `python3 .skills/agent-orchestration/scripts/ops_ledger.py --repo .` - read the READY table of the ledger.
@@ -124,7 +124,7 @@ The work is not redone: the new seat continues from the last pushed commit.
 | `fixtures/ops/run_tests.sh` | local self-test of the whole layer (46 checks) |
 
 ## 8. The CI wiring (opt-in caller in the app repository)
-`init_ops.py` copies `.agent/templates/ops.yml` to `.github/workflows/ops.yml` only when that caller does not already exist. Keep its `uses:` refs and `gateway_ref` inputs pinned together at `v1.3.1` (or the same later release tag). The task-filter job accepts exactly one standalone `Ops-Task: T-xx` line; the PR gate runs only for that valid marker. The ledger is regenerated automatically only when a marked PR is merged. A manual `workflow_dispatch` remains available. A regular single-agent PR without the marker runs neither Ops reusable workflow.
+`init_ops.py` copies `.agent/templates/ops.yml` to `.github/workflows/ops.yml` and the filter to `.github/scripts/ops_task_filter.py` only when those paths do not already exist. The caller uses the checked-out local helper; keep the reusable workflow `uses:` refs and `gateway_ref` inputs pinned together at `v1.3.1` (or the same later release tag). The task-filter job accepts exactly one standalone `Ops-Task: T-xx` line; the PR gate runs only for that valid marker. The ledger is regenerated automatically only when a marked PR is merged. A manual `workflow_dispatch` remains available. A regular single-agent PR without the marker runs neither Ops reusable workflow.
 
 The `uses:` ref and the `gateway_ref` input move together, and both pin the same released gateway tag.
 

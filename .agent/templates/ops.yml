@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       gateway_ref:
-        description: "Gateway tag used by the reusable Ops workflows and task filter."
+        description: "Gateway tag used by the reusable Ops workflows."
         required: true
         type: string
         default: "v1.3.1"
@@ -24,15 +24,13 @@ jobs:
     outputs:
       task_id: ${{ steps.filter.outputs.task_id }}
     steps:
+      - uses: actions/checkout@v4
       - name: Filter for one exact Ops-Task declaration
         id: filter
-        env:
-          GATEWAY_REF: ${{ inputs.gateway_ref || 'v1.3.1' }}
         run: |
           set -euo pipefail
-          curl -fsSL "https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/$GATEWAY_REF/.skills/agent-orchestration/scripts/ops_task_filter.py" \
-            -o "$RUNNER_TEMP/ops_task_filter.py"
-          python3 "$RUNNER_TEMP/ops_task_filter.py" --event "$GITHUB_EVENT_PATH" --output "$GITHUB_OUTPUT"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ops_task_filter.py" \
+            --event "$GITHUB_EVENT_PATH" --output "$GITHUB_OUTPUT"
 
   ops-gate:
     name: Ops task contract

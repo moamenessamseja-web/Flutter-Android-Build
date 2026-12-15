@@ -62,6 +62,9 @@ def main():
     task_job = job_block(workflow, "ops-task")
     assert "steps.filter.outputs.task_id" in task_job, "task filter output is not exposed to caller jobs"
     assert "ops_task_filter.py" in task_job, "caller does not execute the tested task filter"
+    assert "actions/checkout@v4" in task_job, "caller does not check out the app's local helper"
+    assert ".github/scripts/ops_task_filter.py" in task_job, "caller does not execute the installed local helper"
+    assert "raw.githubusercontent.com" not in task_job, "caller downloads a helper that may not exist in the pinned tag"
     assert re.search(r"(?m)^        id: filter\s*$", task_job), "caller output refers to a missing filter step id"
 
     valid = task_id_for("Change summary\nOps-Task: T-02\n")
