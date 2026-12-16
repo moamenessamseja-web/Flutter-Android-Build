@@ -115,7 +115,7 @@ POST /repos/moamenessamseja-web/<APP>/git/refs
 POST /repos/moamenessamseja-web/<APP>/actions/workflows/initialize-app.yml/dispatches
 {"ref":"agent/bootstrap","inputs":{"package_name":"<lowercase_snake_case>","launcher_label":"<human app name>","org":"com.moamen"}}
 ```
-The `Initialize App` workflow runs the same validated `tool/rename_app.sh` on GitHub Actions, commits the app identity and resets the template's sample `.ops/` history on that branch. It refuses `main`. Poll:
+The `Initialize App` workflow runs the same validated `tool/rename_app.sh` on GitHub Actions and commits the app identity on that branch. It refuses `main`; it never creates, deletes, or rewrites `.ops/`. On the first run while the package name is `app_template`, the script removes only the template-owned `.agent/` starter files listed in `.agent/.template-memory`, once, while preserving `.agent/HTTP_ONLY.md` and other agent files. Ops coordination is optional and is not included by default. Poll:
 ```
 GET /repos/moamenessamseja-web/<APP>/actions/runs?branch=agent/bootstrap&per_page=10
 ```
@@ -124,7 +124,7 @@ Select the latest `workflow_dispatch` run for `Initialize App`; wait for `status
 GET /repos/moamenessamseja-web/<APP>/git/ref/heads/agent/bootstrap
 ```
 Use the returned branch head as the base for the next task/PR. Do not trust the run's original `head_sha` as the post-workflow commit: the workflow itself creates a new commit.
-Choose `package_name` and `launcher_label` with the owner before dispatch. The applicationId becomes `<org>.<package_name>` (default `com.moamen.<package_name>`) and cannot change after the first install. Never build/install before initialization.
+Choose `package_name` and `launcher_label` with the owner before dispatch. The applicationId becomes `<org>.<package_name>` (default `com.moamen.<package_name>`). After initialization, the script refuses a different package/applicationId by default; this workflow exposes only identity inputs and does not provide the script's explicit `--allow-application-id-change` override. Do not change identity after the first install. Never build/install before initialization.
 
 ## 9. Rules that do NOT change in HTTP-only mode
 - Never commit to / push `main`. Always `agent/<task>` branch + PR.

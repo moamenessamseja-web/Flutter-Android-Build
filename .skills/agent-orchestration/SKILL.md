@@ -11,7 +11,14 @@ This skill is the coordination layer for a project where several anonymous seats
 It is not a framework and it needs no runtime: the repository is the bus, GitHub Actions is the judge,
 and the owner is the router.
 
-## 0. The 60-second start
+## 0. Opt in only when coordination is needed
+This skill is for a project where the owner wants actual parallel task ownership, reduced file conflicts, or durable handoff between seats. The default is one agent using the app's `.agent/` memory, feature branches, PRs and CI. Ordinary work needs no `.ops/`, task card, ledger, or Ops workflow; do not run this protocol just because the skill exists.
+
+When the owner explicitly opts in, initialize the layer in the target app repository:
+`python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"`
+The initializer creates missing `.ops/` files, copies the optional caller from the gateway's `.agent/templates/ops.yml`, and installs the task-filter helper at `.github/scripts/ops_task_filter.py`; it never replaces existing files. The caller checks out the app repository and runs that local helper, so it does not depend on the helper existing in a released gateway tag. Review any existing caller or helper separately because they are intentionally left untouched.
+
+Only after initialization, the 60-second start is:
 1. `python3 .skills/agent-orchestration/scripts/ops_ledger.py --repo .` - read the READY table of the ledger.
    That table is the whole queue. Never reconstruct it from memory. In an app repository the file is `.ops/LEDGER.md`;
    the CI publishes a fresh copy on the `ops-ledger` branch (`https://raw.githubusercontent.com/<owner>/<repo>/ops-ledger/.ops/LEDGER.md`)
@@ -21,7 +28,7 @@ and the owner is the router.
 4. CI checks the lane, the frozen paths and the card, then rebuilds the ledger.
 5. The owner merges. The next READY row appears.
 
-No `.ops/` yet? `python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"`.
+No `.ops/` yet? Confirm the owner's opt-in, then run the explicit initialization command above.
 
 ## 1. The design in one line
 > GitHub is the only bus, the CI is the only judge, the owner is a thin router, and every agent is stateless.
@@ -113,18 +120,11 @@ The work is not redone: the new seat continues from the last pushed commit.
 | `scripts/ops_gate.py --repo . --base SHA --head SHA [--task T-07]` | the PR gate: task id, lane, frozen paths, card update, state word |
 | `scripts/seat_route.py --task T-07 [--record]` | picks the next seat after a failure and prints the prompt to paste |
 | `scripts/init_ops.py --repo . [--project Name]` | creates the `.ops/` layer in an app repository |
-| `fixtures/ops/run_tests.sh` | the self-test of the whole layer (43 checks) |
+| `scripts/ops_task_filter.py --event EVENT.json --output GITHUB_OUTPUT` | emits a task id only for one valid standalone Ops-Task line in a PR body |
+| `fixtures/ops/run_tests.sh` | local self-test of the whole layer (46 checks) |
 
-## 8. The CI wiring (in the app repository)
-```yaml
-jobs:
-  ops-gate:
-    if: ${{ github.event_name == 'pull_request' }}
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-gate.yml@v1.3.1
-  ops-ledger:
-    if: ${{ github.event_name == 'push' }}
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/ops-ledger.yml@v1.3.1
-```
+## 8. The CI wiring (opt-in caller in the app repository)
+`init_ops.py` copies `.agent/templates/ops.yml` to `.github/workflows/ops.yml` and the filter to `.github/scripts/ops_task_filter.py` only when those paths do not already exist. The caller uses the checked-out local helper; keep the reusable workflow `uses:` refs and `gateway_ref` inputs pinned together at `v1.3.1` (or the same later release tag). The task-filter job accepts exactly one standalone `Ops-Task: T-xx` line; the PR gate runs only for that valid marker. The ledger is regenerated automatically only when a marked PR is merged. A manual `workflow_dispatch` remains available. A regular single-agent PR without the marker runs neither Ops reusable workflow.
 
 The `uses:` ref and the `gateway_ref` input move together, and both pin the same released gateway tag.
 

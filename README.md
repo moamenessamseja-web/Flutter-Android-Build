@@ -24,7 +24,8 @@ AGENTS.md                         entry point read by most coding agents -> poin
   TARGET_REPO_AGENTS.md           snippet to copy into a target repo as its AGENTS.md
   RUN.md                          the recipe: idea -> new repo from the template -> green build -> report
   HTTP_ONLY.md                    the same recipe for harnesses with no bash/git (GitHub REST API only)
-  templates/build-apk.yml         ready caller workflow for an app repository (single source; the template repo adds one line, pre_build_command)
+  templates/build-apk.yml         ready build caller workflow for an app repository
+  templates/ops.yml               optional Ops caller; copied only by explicit init_ops
 docs/
   STATUS.md                       where the gateway stands, how to start in a new conversation (read first when maintaining)
   JOURNEY.md                      how it came to be: stages, decisions, mistakes
@@ -41,7 +42,7 @@ docs/
   smoke-test.yml                  self-test: builds fixtures/smoke_app through the reusable workflow
   ops-gate.yml                    reusable PR check: the task contract (a task id, a lane, no frozen path, the card updated)
   ops-ledger.yml                  reusable workflow: regenerates the execution queue and publishes it on the ops-ledger branch
-  ops-selftest.yml                self-test: runs the ops layer (33 checks) on every PR that touches it
+  ops-selftest.yml                self-test: runs the ops layer (46 local checks at this change) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
 fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
 ```
@@ -52,7 +53,7 @@ fixtures/ops/                     a fake app with task cards, plus the self-test
 | `engineer-in-charge` | Always first. How to orient in a repo, work in small verified steps, report honestly, stop loops. Holds the ten `.agent/` templates and the start/stop-gate scripts. | `.skills/engineer-in-charge/SKILL.md` |
 | `flutter-ci-engineering` | Flutter/Android built only on GitHub Actions: CI loop, APK comparison, dependency-drift diagnosis, lessons L1-L18. | `.skills/flutter-ci-engineering/SKILL.md` |
 | `design` | Product discovery, information architecture, visual hierarchy/language, composition, UX states, critique, and Flutter implementation. | `.skills/design/SKILL.md` -> `DESIGN.md` -> task-relevant references/templates |
-| `agent-orchestration` | **Several** agents (free accounts, different models behind anonymous seats, some without git or MCP) on one project: the anonymous seat registry, the task queue, the lane and frozen-path contract, and what happens when a seat runs out of credits mid-task. | `.skills/agent-orchestration/SKILL.md` |
+| `agent-orchestration` | Only when the owner wants real parallel task ownership or conflict reduction: anonymous seats, task queue, ownership lanes, gate and failover. It is not required for the normal single-agent workflow. | `.skills/agent-orchestration/SKILL.md` |
 
 The skills were extracted from the uploaded archives without content changes. Differences from what was uploaded, and why:
 - The archives are named `engineer-in-charge` and `flutter-ci-engineering`; those real names are used for the folders.
@@ -66,18 +67,21 @@ The skills were extracted from the uploaded archives without content changes. Di
 - `engineer-in-charge/references/harness-tools.md` got a new section 7, "Minimum capability contract", at the owner's request (what any harness needs, and one row per harness); sections 1-6 are unchanged.
 
 ## 5. How an agent enters and navigates
-`AGENTS.md` -> `.agent/README.md` -> `engineer-in-charge/SKILL.md` -> other skills as needed -> inspect the target repo -> implement -> branch/commit/push/PR -> CI -> report. The agent retrieves the gateway with `git clone --depth 1 https://github.com/moamenessamseja-web/Flutter-Android-Build.git /tmp/gateway` (public repo, no token). GitHub Actions does **not** hand skills to an agent; the clone is the mechanism. To make agents find the gateway automatically, put `.agent/TARGET_REPO_AGENTS.md` in each target repo as `AGENTS.md`.
+`AGENTS.md` -> `.agent/README.md` -> Engineering in Charge first -> matching skills -> owner-approved app/repository identity -> target app's `.agent/` memory with the owner's complete idea/brief copied verbatim -> feature branch -> implement/test -> PR -> CI -> report. The default is one agent: no Ops card or `.ops/` setup is needed. The agent retrieves the gateway with `git clone --depth 1 https://github.com/moamenessamseja-web/Flutter-Android-Build.git /tmp/gateway` (public repo, no token). GitHub Actions does **not** hand skills to an agent; the clone is the mechanism. To make agents find the gateway automatically, put `.agent/TARGET_REPO_AGENTS.md` in each target repo as `AGENTS.md`. This gateway remains instructions-only; app state belongs only in that app's `.agent/`.
 
 **No bash or git?** An agent that only has an HTTP tool follows `.agent/HTTP_ONLY.md`: it reads the gateway files through `raw.githubusercontent.com` and does clone/commit/push/PR/build/report through the GitHub REST API. `.agent/HTTP_ONLY.md` is also copied into every app created from the template, which is where the target repo's `AGENTS.md` sends such an agent.
 
-Example task from a phone: *"In repo X add a dark-mode toggle to settings."* The agent clones the gateway, runs `orient.sh` on X, reads X's `.agent/`, reads `design/DESIGN.md`, implements on a branch, opens a PR, and reports the PR link plus the APK artifact from the CI run.
+Example task from a phone: *"In repo X add a dark-mode toggle to settings."* The agent preserves the request verbatim, clones the gateway, reads Engineering in Charge and Flutter CI, orients in X, reads X's `.agent/`, activates Design for this UI task, implements/tests on a feature branch, opens a PR, waits for CI, then reports the PR/build/artifact and what remains unverified. No Ops card is involved unless the owner explicitly chooses coordinated parallel work.
 
 ## 6. Connect another Flutter repository
-**New apps:** do not copy anything by hand. Create the repository from the public template [Flutter-App-Template](https://github.com/moamenessamseja-web/Flutter-App-Template) (it already contains the caller workflow with a pinned Flutter version, `AGENTS.md` and a minimal app); `.agent/RUN.md` has the exact commands. **Existing apps:**
+**New apps:** agree with the owner on the repository/app name and package identity (the package name and organization determine the applicationId, which is fixed after first install), then create from the public template [Flutter-App-Template](https://github.com/moamenessamseja-web/Flutter-App-Template). Put the complete idea/brief in the new app's `.agent/BRIEF.md` verbatim, initialize the app's own `.agent/` memory, and follow `.agent/RUN.md` through feature branch, PR, CI, and report. The gateway repository itself stays instructions-only. **Existing apps:**
 1. Make sure this repository's workflow is usable: it is public, so nothing to enable. (If it becomes private: *Settings -> Actions -> General -> Access* -> allow access from your other repositories.)
 2. In the app repository add `.github/workflows/build-apk.yml` as an unchanged copy of the ready file `.agent/templates/build-apk.yml` (section 7). The name `build-apk.yml` matters: `engineer-in-charge/scripts/gh_ci.sh push-run` dispatches that file by default.
 3. Commit `pubspec.lock` (the pub cache key uses its hash).
 4. Optional: copy the block of `.agent/TARGET_REPO_AGENTS.md` (between the `---` lines) into the repo as `AGENTS.md`, and `.agent/HTTP_ONLY.md` to the repo's `.agent/HTTP_ONLY.md` (the `AGENTS.md` block refers to it).
+
+### 6a. Optional multi-agent Ops setup
+Ops is not part of routine app setup. Use it only after the owner decides that actual parallel tasks, ownership lanes, or handoff tracking are needed. From the target app repository, explicitly run `python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"` (after obtaining the gateway scripts). It creates `.ops/` and copies `.agent/templates/ops.yml` to `.github/workflows/ops.yml` only when those files do not already exist; existing files are never replaced. The caller's gate runs only for a PR with one valid `Ops-Task: T-xx` line, and the ledger runs automatically only when a marked PR is merged; manual `workflow_dispatch` remains available. Do not create a card for a normal single-agent PR.
 
 ## 7. Caller workflow
 The ready file is [`.agent/templates/build-apk.yml`](.agent/templates/build-apk.yml); copy it unchanged (it is the single source, this README does not repeat its content). It triggers on pull requests, pushes to `main` and manual dispatch, pins `flutter_version: "3.47.9"`, builds `release`, passes `--org com.moamen` to the scaffold, and passes no secrets because the workflow uses none. Fetch it with, for example:
@@ -86,9 +90,9 @@ curl -fsSL https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android
 ```
 The app repositories created from `Flutter-App-Template` already contain the same file; when the ready file changes, update the template's copy too.
 
-The ops caller (`.github/workflows/ops.yml`, section 9b) pins the same way: `@v1.3.1` today. Its `uses:` ref and its `gateway_ref` input move together.
+The optional ops caller (`.agent/templates/ops.yml`, copied as `.github/workflows/ops.yml` by `init_ops.py`) pins `@v1.3.1` today. Its two `uses:` refs and both `gateway_ref` inputs stay aligned. The existing build caller pin remains unchanged.
 
-The caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
+The **build** caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
 
 **Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy). The same chain applies to the ops caller (`ops.yml`: the `uses:` ref **and** the `gateway_ref` input).
 
@@ -138,10 +142,12 @@ Agents work on a dedicated branch (e.g. `agent/<short-task>`), one concern per c
 ### 9a. Method check
 `method-check.yml` (called by the ready caller on pull requests, as a separate job so it never blocks the APK build) runs `engineer-in-charge/scripts/agent_audit.py` on the target repository and fails on: missing `.agent/` files, a secret-looking string in `.agent/`, a vague status ("Done", "works"...) on any `implementation.md` inventory row, or `IMPLEMENTATION_STATE.md` / `HANDOFF.md` / `CHANGELOG.md` not changed in the PR. Warnings are reported but not fatal (`fail_on_warning: true` makes them fatal). The audit script is fetched from this repository at `gateway_ref` (default `main`); pin it to the same ref as the caller's `uses:`. The free-text "Verification log" at the end of `implementation.md` is deliberately not subject to the status check. Pushes to `main` are not checked: a repository created from the template has no `.agent/` state until the agent runs `init_agent.py`.
 
-### 9b. Ops gate and ledger (several agents on one project)
-`ops-gate.yml` and `ops-ledger.yml` are reusable workflows for a repository where **several** agents work on the same app (the `agent-orchestration` skill). The app keeps the state in `.ops/`; this repository keeps the scripts.
+### 9b. Optional Ops gate and ledger (several agents on one project)
+`ops-gate.yml` and `ops-ledger.yml` are reusable workflows for a repository where the owner deliberately uses several agents on one app (the `agent-orchestration` skill). Ops is opt-in; an ordinary single-agent PR needs no `.ops/` state and does not run this gate. Run `python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"` in the app only when coordination is needed. The initializer creates the `.ops/` state and copies `.agent/templates/ops.yml` as the caller if absent, never overwriting existing files. This gateway repository itself remains instructions-only.
 
-**The gate** (called on pull requests, as its own job) enforces the task contract and fails the pull request when any of these is broken:
+The generated caller filters for exactly one standalone `Ops-Task: T-xx` declaration in the PR body. Only a valid declaration causes the PR gate to run; after merge, the ledger runs only for that marked PR. A manual `workflow_dispatch` can still regenerate the ledger. No card is needed for routine single-agent work.
+
+**The gate** (called only for a PR with one valid standalone `Ops-Task: T-xx` declaration) enforces the task contract and fails that pull request when any of these is broken:
 - no task id: the body needs `Ops-Task: T-xx`, or the branch must be `agent/<seat>/<T-xx>`;
 - a file outside the **lane** of the card (the only files that task may write) - this is what keeps two agents from writing incompatible features;
 - a **frozen path** was touched (`.ops/frozen.txt`: the spine and the contracts);
@@ -152,7 +158,7 @@ Agents work on a dedicated branch (e.g. `agent/<short-task>`), one concern per c
 ```
 https://raw.githubusercontent.com/<owner>/<app>/ops-ledger/.ops/LEDGER.md
 ```
-The cards stay the only source of truth; the ledger branch holds a generated copy (one commit per run, never force-pushed). The scripts are `agent-orchestration/scripts/ops_ledger.py`, `ops_gate.py`, `seat_route.py` and `init_ops.py`; `fixtures/ops/run_tests.sh` is their self-test (33 checks, run by `ops-selftest.yml` on every pull request that touches the layer).
+The cards stay the only source of truth; the ledger branch holds a generated copy (one commit per run, never force-pushed). The scripts are `agent-orchestration/scripts/ops_ledger.py`, `ops_gate.py`, `seat_route.py`, `ops_task_filter.py` and `init_ops.py`; `fixtures/ops/run_tests.sh` is their self-test (46 checks locally; the gateway's `ops-selftest.yml` runs it on pull requests touching the layer).
 
 ## 10. Permissions and secrets
 See `.agent/ACCESS.md`. In short:

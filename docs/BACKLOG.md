@@ -1,13 +1,28 @@
-# BACKLOG — what is left (priority order), 2026-12-09
+# BACKLOG — ما تبقى، مع سجل الموجات، 2026-12-16
 
-Legend: [open] not started · [partial] some done · [manual] verified by hand, not automated.
+Legend: [open] لم يبدأ · [partial] أُنجز بعضه · [manual] تحقق يدويًا لا آليًا · [implemented, not yet verified] نُفّذ ولم يتحقق بعد · [CI-verified, awaiting owner merge] اجتاز CI على SHA مسجل وينتظر مراجعة/دمج المالك · [done] اكتمل بدليل التحقق المحدد.
+
+## موجة 2026-12-15 — جعل Ops اختيارية وتوحيد مسار اللغة
+
+حالة الموجة: **CI-verified, awaiting owner merge** على رأسي التحقق المسجلين أدناه. [PR #21 للقالب](https://github.com/moamenessamseja-web/Flutter-App-Template/pull/21) و[PR #35 للبوابة](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/35) مفتوحان، ولم يُدمج أي منهما أو يُنشر في tag. تحديث الحالة نفسه توثيقي فقط؛ إذا تقدم head SHA بعده، تُراجع نتائج Actions على الرأس الأحدث قبل اعتبار الحالة الحالية متحققة.
+
+1. [CI-verified, awaiting owner merge] **بوابة Flutter هي المسار الافتراضي:** فكرة المالك وbrief كما هما، اختيار هوية التطبيق معه، قراءة البوابة والمهارات المناسبة، إعداد `.agent/` في مستودع التطبيق، ثم `feature branch` و`Pull Request` و`CI`. لا تتطلب هذه الخطوات `.ops/` أو بطاقة أو `ledger`.
+2. [CI-verified, awaiting owner merge] **Ops اختيارية:** `init_ops.py` يضيف ملفات الطبقة وcaller عند اختياره ويحافظ على الملفات الموجودة. فحص العقد لا يطبق إلا على تصريح واحد صحيح `Ops-Task: T-xx`. تحديث `ledger` يكون بعد دمج بطاقة معلّمة أو يدويًا عند الحاجة.
+3. [CI-verified, awaiting owner merge] **سياسة لغة التطبيق:** اختيار اللغة داخل التطبيق يتبع `Locale` والاتجاه، ولا يغير لغة الجهاز أو تطبيقًا آخر. تشير أمثلة Facebook وMANUS إلى إعداداتهما الرسمية. يعتمد خيار Android لكل تطبيق على دعم التطبيق والنظام.
+4. [CI-verified, awaiting owner merge] **بوابة HTTP-only:** النسخة في البوابة مطابقة بايتًا ببايت لنسخة فرع القالب المناظر؛ اجتاز Drift check المقارنة على رأس PR المسجل.
+
+**نقاط التنفيذ والاختبارات المحلية حتى 2026-12-16:**
+- بوابة `Flutter-Android-Build`: الفرع `agent/ops-optional-language`، رأس التحقق `74a842f599d4904f41b4fabb85034219e55a411e`، [PR #35](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/35). شُغّلت fixture suite محليًا **46/46**؛ اجتازت Actions **9/9**، منها Drift [49739254504](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254504)، Ops self-test [49739254517](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254517)، وSmoke [49739254613](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254613).
+- قالب `Flutter-App-Template`: الفرع `agent/ops-optional-language`، رأس التحقق `886cbd9a0bae5a9b633775781b6a0f640c498fe4`، [PR #21](https://github.com/moamenessamseja-web/Flutter-App-Template/pull/21). شُغّل self-test محليًا **42/42**؛ اجتازت Actions **3/3**، بينها Build APK [49738633451](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738633451) وScript check [49738632799](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738632799).
+- Lockfile run [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) نجح على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ commit البوت أعلاه. Build APK RED run [49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) كان اختبارًا سلبيًا متوقعًا على SHA القديم `9256b90c7638d7bcb796a841f0a05eb56214002b`، وليس نتيجة للكود الجديد.
+- شغّل Flutter CI التحليل والاختبارات وبناء APK للقالب، كما بنى Smoke test تطبيقات debug/release للبوابة. لم يُجرّب أي تطبيق على جهاز المالك. لا يُعاد تشغيل الاختبارات المحلية الناجحة ما دام الكود لم يتغير. يبقى الدمج للمالك، ولا تتحول الموجة إلى `[done]` قبل المراجعة والدمج؛ وبعد commit الحالة التوثيقي افحص Actions على رؤوس PR الجديدة.
 
 ## Multi-seat orchestration layer (v1.2.0 → v1.3.1 waves)
 1. [done] **Ops layer in the gateway:** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (33 checks). Evidence: self-test green, `Ops self-test` green on the PR, gate green from a second repository, and a probe PR rejected for touching a file outside its lane.
-2. [done] **The layer ships with every new app:** the template carries `.ops/` and `ops.yml` (merged in Flutter-App-Template #11).
+2. [done — historical default, superseded on the current feature branch] **The earlier template shipped the layer with every new app:** `.ops/` and `ops.yml` were merged in Flutter-App-Template #11. The 2026-12-15 feature branch changes the default to opt-in; it is not merged or released yet.
 3. [done] **Tag and repoint:** `v1.2.0` published (Release on the gateway); the template caller repoints from the gateway branch to the tag - merged (template #13), and `main` now equals the tag tree.
 4. [done] **Protected-branch defect (found by the merge):** the ledger job could not commit to `main` (`GH006`). Fixed: the ledger is published on the `ops-ledger` branch, one commit per run, never force-pushed; the default branch stays protected. Live proof: the `Ops` job on the template's `main` is green and the queue is published (tip `daa79404`).
-5. [open] **First real card on a real app:** run one task end to end (architect card → worker seat → gate → merge → ledger regenerates) and record the run ids here. This is card T-02 in the template.
+5. [open] **Optional Ops end-to-end experiment:** if the owner opts in, run one card on a real app (architect card → worker seat → gate → owner merge → ledger regenerates) and record the run ids. This is separate from the `AppLanguage.code` defect and is not a prerequisite for its fix; fixture T-02 remains only to exercise ledger behavior.
 6. [open] **Measure the unmeasured seats:** most of the anonymous ids (seatB … seatL) have no probe row yet. Probe = create a branch, commit one file, open a PR, green build; the owner records the result privately. Until then the router warns before handing that seat a writing task.
 
 ## Gateway

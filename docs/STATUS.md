@@ -1,4 +1,27 @@
-# STATUS — where the gateway stands (2026-12-09)
+# STATUS — حالة البوابة، 2026-12-16
+
+## الحالة الحالية — 2026-12-16
+
+الإصدار `v1.3.1` موجود على `main` من قبل هذه الموجة. تغييرات جعل Ops اختيارية وتحديث التوجيه اللغوي موجودة على فرعين ولم تُنشر في tag.
+
+قيم SHA أدناه هي رؤوس التنفيذ التي اجتازت Actions وقت التوثيق. هذا الملف جزء من تحديث توثيقي وقد يتقدم رأس PR عنه؛ عند أي تقدم للرأس، المرجع النهائي هو Actions المرتبطة بأحدث `head_sha`.
+
+| المستودع | الفرع ورأس التحقق | الاختبار المحلي | الحالة |
+|---|---|---|---|
+| `Flutter-Android-Build` | `agent/ops-optional-language` — `74a842f599d4904f41b4fabb85034219e55a411e` · [PR #35](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/35) | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | 9/9 checks خضراء على رأس PR المسجل؛ المراجعة والدمج للمالك |
+| `Flutter-App-Template` | `agent/ops-optional-language` — `886cbd9a0bae5a9b633775781b6a0f640c498fe4` · [PR #21](https://github.com/moamenessamseja-web/Flutter-App-Template/pull/21) | `bash tool/ci_android_selftest.sh` — **42/42** ناجحة | 3/3 checks خضراء، بينها analyze/tests/Build APK؛ المراجعة والدمج للمالك |
+
+نجح PR القالب #21 على SHA `886cbd9a0bae5a9b633775781b6a0f640c498fe4`: [Build APK 49738633451](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738633451) أكمل التحليل والاختبارات وبناء APK ورفع الـartifact، و[Script check 49738632799](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738632799) نجح. نجح PR البوابة #35 على SHA `74a842f599d4904f41b4fabb85034219e55a411e`: [Drift check 49739254504](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254504)، [Ops self-test 49739254517](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254517)، و[Smoke test 49739254613](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254613) نجحت؛ الـSmoke شغّل analyze/tests وبناء debug/release APK.
+
+كان فشل Drift الأول على SHA `104d147` لأن المقارنة استخدمت template `main` قبل الدمج؛ وبعد جعلها تقارن فرع الميزة المناظر، كشف تشغيل `ae13799` افتراضًا غير صحيح بوجود `.ops/seats.json` في قالب حذف ملفات Ops منه عمدًا. عولج الأمران في workflow، وأصبح Drift أخضر على SHA `74a842f`. لا يوجد دمج أو تحقق على جهاز المالك. تشغيل RED القديم [49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) يبقى اختبارًا متوقعًا قبل الإصلاح، وLockfile [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) نجح على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ lockfile. لا تسجل الموجة على أنها `done` قبل مراجعة المالك ودمجه.
+
+المسار الافتراضي للتطبيق يبدأ بفكرة المالك وbrief كما هما، واختيار هوية التطبيق معه، ثم قراءة بوابة Flutter والمهارات المناسبة وإعداد `.agent/` في مستودع التطبيق. بعد ذلك يكون العمل على `feature branch` ثم `Pull Request` و`CI`. لا يلزم `.ops/` أو بطاقة أو `ledger`.
+
+طبقة Ops دليل متقدم اختياري عند طلب التوازي أو وجود حاجة عملية. عند تشغيل `init_ops.py` يضيف الملفات المختارة ويحافظ على الموجود. لا يُفحص عقد المهمة إلا عند تصريح صحيح `Ops-Task: T-xx`. يُحدّث `ledger` بعد دمج بطاقة معلّمة أو يدويًا عند الحاجة.
+
+اختيار لغة التطبيق يخص التطبيق نفسه ويتبع `Locale` واتجاه النص، ولا يغيّر لغة الجهاز أو تطبيق آخر. أمثلة Facebook وMANUS تخص إعدادات اللغة الرسمية لكل تطبيق. خيار Android للغة كل تطبيق يتوفر بحسب دعم التطبيق والنظام.
+
+حالة التطبيق وذاكرته تُحفظ في مستودع التطبيق. هذا المستودع المركزي يقتصر على التعليمات؛ لا تنشئ هنا `.agent/IMPLEMENTATION_STATE.md` أو ذاكرة تطبيق.
 
 **Read this first if you are a new conversation (any Claude model) asked to continue or maintain this gateway.**
 The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agents working on *other* repositories are in `.agent/README.md`.
@@ -10,7 +33,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 | `Flutter-App-Template` | template repository for new apps: caller workflow, layered Dart skeleton, `tool/ci_android.sh`, `tool/rename_app.sh`, `docs/RECIPES.md`, and the `.ops/` execution layer | **v2 merged to `main` on 2026-11-27** (PR #4, merge commit `444128d`); its build caller pins gateway `v1.1.1`, its ops caller pins `v1.3.1`. Tested end to end through a throw-away repository: renamed, CI green (analyze, tests, release APK), and the APK ran on the owner's phone (launcher label and first screen) |
 | `addadi` | the first real app (Ɛaddady / عَدّادي): reference implementation of everything | Phase 1 + 2 finished, merged, tag `phase2-paused-2026-11-16`, last code commit `5520f0b`, installed and approved by the owner |
 
-## Current wave — multi-seat orchestration layer (v1.2.0 → v1.3.1)
+## الموجة السابقة — طبقة التنسيق متعددة المقاعد (v1.2.0 → v1.3.1)
 
 **Why:** the owner runs several free AI agents from a phone and needs them to work on one Flutter project without losing work when a seat runs out of credits mid-task, and without two agents writing incompatible features. Three separate brain-storms (phases vs vertical slices vs cards) were reconciled into one design: cards own the work, the ledger owns the order, the CI owns the judgement, the owner owns the merge.
 
@@ -22,7 +45,7 @@ The full story is in `JOURNEY.md`, what is left in `BACKLOG.md`. Rules for agent
 - `docs/ORCHESTRATION.md` — the owner-facing protocol (Arabic first): anonymous seats, coordination, the quota-death protocol, the daily loop.
 - `fixtures/ops/` — a fake app and the self-test (`bash fixtures/ops/run_tests.sh`).
 
-**What the app repository holds:** `.ops/` (PLAN, task cards, seats, frozen paths) and `.github/workflows/ops.yml` calling the two gateway workflows. The state lives with the app; the scripts live in the gateway.
+**وصف تاريخي لقالب التطبيق في تلك الموجة:** كان مستودع التطبيق يحمل `.ops/` و`.github/workflows/ops.yml`. فرع القالب الحالي يجعل إعداد Ops اختياريًا؛ لم يُدمج هذا التغيير بعد. حالة التطبيق وذاكرته تبقيان في مستودع التطبيق.
 
 **Evidence:**
 - The self-test reports **33 passed, 0 failed** locally (python 3.11); the `Ops self-test` workflow on the gateway PR is **green**. The language-ratio and tool self-tests live in the template's `Script check` job (its own 32-check self-test).
