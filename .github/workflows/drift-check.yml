@@ -3,6 +3,7 @@
 #   1. the pre_build_command line running tool/ci_android.sh
 #   2. the --org comment wording on the scaffold_args line
 # Any other difference fails with a unified diff. HTTP_ONLY.md must be byte-identical.
+# Pull requests compare a same-named template feature branch when one exists; other runs use template main.
 name: Drift check (template copies)
 
 on:
@@ -27,14 +28,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Fetch template main copies and diff
+      - name: Fetch matching template branch copies and diff
+        env:
+          CANDIDATE_TEMPLATE_REF: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/tpl/.github/workflows" "$RUNNER_TEMP/tpl/.agent" "$RUNNER_TEMP/tpl/.ops" "$RUNNER_TEMP/app/.ops" "$RUNNER_TEMP/app/lib/features/seats"
-          raw="https://raw.githubusercontent.com/moamenessamseja-web/Flutter-App-Template/main"
-          curl -fsSL "$raw/.github/workflows/build-apk.yml" -o "$RUNNER_TEMP/tpl/.github/workflows/build-apk.yml"
-          curl -fsSL "$raw/.agent/HTTP_ONLY.md" -o "$RUNNER_TEMP/tpl/.agent/HTTP_ONLY.md"
-          curl -fsSL "$raw/.ops/seats.json" -o "$RUNNER_TEMP/tpl/.ops/seats.json"
+          mkdir -p "$RUNNER_TEMP/app/.ops" "$RUNNER_TEMP/app/lib/features/seats"
+          template_repo="https://github.com/moamenessamseja-web/Flutter-App-Template.git"
+          template_ref=main
+          if [[ "$CANDIDATE_TEMPLATE_REF" != "main" ]] && git ls-remote --exit-code --heads "$template_repo" "refs/heads/$CANDIDATE_TEMPLATE_REF" >/dev/null 2>&1; then
+            template_ref="$CANDIDATE_TEMPLATE_REF"
+          fi
+          echo "Using Flutter-App-Template ref: $template_ref"
+          git clone --depth 1 --single-branch --branch "$template_ref" "$template_repo" "$RUNNER_TEMP/tpl"
           app_raw="https://raw.githubusercontent.com/moamenessamseja-web/control-room/main"
           curl -fsSL "$app_raw/.ops/seats.json" -o "$RUNNER_TEMP/app/.ops/seats.json"
           curl -fsSL "$app_raw/lib/features/seats/seat_registry.dart" -o "$RUNNER_TEMP/app/lib/features/seats/seat_registry.dart"
