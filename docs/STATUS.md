@@ -4,14 +4,16 @@
 
 الإصدار `v1.3.1` موجود على `main` من قبل هذه الموجة. تغييرات جعل Ops اختيارية وتحديث التوجيه اللغوي موجودة على فرعين ولم تُنشر في tag.
 
-قيم SHA أدناه هي checkpoints للتنفيذ؛ قد يضيف commit الذاكرة/الحالة ملفات توثيق فقط قبل فتح PR، وسيُتحقق من head SHA النهائي على GitHub.
+قيم SHA أدناه هي رؤوس التنفيذ التي اجتازت Actions وقت التوثيق. هذا الملف جزء من تحديث توثيقي وقد يتقدم رأس PR عنه؛ عند أي تقدم للرأس، المرجع النهائي هو Actions المرتبطة بأحدث `head_sha`.
 
-| المستودع | الفرع وcheckpoint | الاختبار المحلي | الحالة |
+| المستودع | الفرع ورأس التحقق | الاختبار المحلي | الحالة |
 |---|---|---|---|
-| `Flutter-Android-Build` | `agent/ops-optional-language` — code checkpoint `5c155df1893b0d6a139dee67922886793a1503be` | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | Implemented, not yet verified by PR CI |
-| `Flutter-App-Template` | `agent/ops-optional-language` — lockfile checkpoint `35b61346fd2add704051fac7d8f25a9848ae65de` | `bash tool/ci_android_selftest.sh` — **42/42** ناجحة | Implemented, not yet verified by Build APK CI |
+| `Flutter-Android-Build` | `agent/ops-optional-language` — `74a842f599d4904f41b4fabb85034219e55a411e` · [PR #35](https://github.com/moamenessamseja-web/Flutter-Android-Build/pull/35) | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | 9/9 checks خضراء على رأس PR المسجل؛ المراجعة والدمج للمالك |
+| `Flutter-App-Template` | `agent/ops-optional-language` — `886cbd9a0bae5a9b633775781b6a0f640c498fe4` · [PR #21](https://github.com/moamenessamseja-web/Flutter-App-Template/pull/21) | `bash tool/ci_android_selftest.sh` — **42/42** ناجحة | 3/3 checks خضراء، بينها analyze/tests/Build APK؛ المراجعة والدمج للمالك |
 
-شُغّلت الاختبارات المحلية في 2026-12-15. نجح Lockfile workflow [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ bot commit `35b61346fd2add704051fac7d8f25a9848ae65de`. أما [Build APK #49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) ففشل على `9256b90c7638d7bcb796a841f0a05eb56214002b` كإشارة RED متوقعة لاختبار التبديل الحي القديم؛ لا يقيّم التنفيذ الجديد. لم يُفتح PR بعد، ولا يوجد Build APK أو PR CI أخضر على checkpoints الحالية، ولا merge. لا تسجل الموجة على أنها `done` قبل تحقق PR CI.
+نجح PR القالب #21 على SHA `886cbd9a0bae5a9b633775781b6a0f640c498fe4`: [Build APK 49738633451](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738633451) أكمل التحليل والاختبارات وبناء APK ورفع الـartifact، و[Script check 49738632799](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49738632799) نجح. نجح PR البوابة #35 على SHA `74a842f599d4904f41b4fabb85034219e55a411e`: [Drift check 49739254504](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254504)، [Ops self-test 49739254517](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254517)، و[Smoke test 49739254613](https://github.com/moamenessamseja-web/Flutter-Android-Build/actions/runs/49739254613) نجحت؛ الـSmoke شغّل analyze/tests وبناء debug/release APK.
+
+كان فشل Drift الأول على SHA `104d147` لأن المقارنة استخدمت template `main` قبل الدمج؛ وبعد جعلها تقارن فرع الميزة المناظر، كشف تشغيل `ae13799` افتراضًا غير صحيح بوجود `.ops/seats.json` في قالب حذف ملفات Ops منه عمدًا. عولج الأمران في workflow، وأصبح Drift أخضر على SHA `74a842f`. لا يوجد دمج أو تحقق على جهاز المالك. تشغيل RED القديم [49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) يبقى اختبارًا متوقعًا قبل الإصلاح، وLockfile [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) نجح على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ lockfile. لا تسجل الموجة على أنها `done` قبل مراجعة المالك ودمجه.
 
 المسار الافتراضي للتطبيق يبدأ بفكرة المالك وbrief كما هما، واختيار هوية التطبيق معه، ثم قراءة بوابة Flutter والمهارات المناسبة وإعداد `.agent/` في مستودع التطبيق. بعد ذلك يكون العمل على `feature branch` ثم `Pull Request` و`CI`. لا يلزم `.ops/` أو بطاقة أو `ledger`.
 
