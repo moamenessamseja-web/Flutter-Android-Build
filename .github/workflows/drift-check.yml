@@ -57,19 +57,22 @@ jobs:
           # HTTP_ONLY.md: byte-identical.
           a = read(gw / '.agent/HTTP_ONLY.md'); b = read(tpl / '.agent/HTTP_ONLY.md')
           if a != b: fail('.agent/HTTP_ONLY.md differs from gateway', a, b, 'gateway/.agent/HTTP_ONLY.md', 'template/.agent/HTTP_ONLY.md')
-          # Seat registry: gateway is canonical; template, Control Room and Dart seat order must agree.
+          # Seat registry: gateway is canonical. Ops-optional template branches may omit their seeded copy.
           run_temp = pathlib.Path(os.environ['RUNNER_TEMP'])
           gw_seats = json.loads((gw / '.skills/agent-orchestration/assets/seats.json').read_text(encoding='utf-8'))['seats']
-          tpl_seats = json.loads((tpl / '.ops/seats.json').read_text(encoding='utf-8'))['seats']
+          tpl_seats_path = tpl / '.ops/seats.json'
+          tpl_seats = json.loads(tpl_seats_path.read_text(encoding='utf-8'))['seats'] if tpl_seats_path.exists() else None
           app_seats = json.loads((run_temp / 'app/.ops/seats.json').read_text(encoding='utf-8'))['seats']
           dart = (run_temp / 'app/lib/features/seats/seat_registry.dart').read_text(encoding='utf-8')
           match = re.search(r"static const List<String> seatIds = <String>\[(.*?)\];", dart, re.S)
           dart_seats = re.findall(r"'([^']+)'", match.group(1)) if match else []
           as_lines = lambda value: (json.dumps(value, indent=2) + "\n").splitlines(keepends=True)
-          if gw_seats != tpl_seats: fail('template .ops/seats.json differs from gateway registry', as_lines(gw_seats), as_lines(tpl_seats), 'gateway seats', 'template seats')
+          if tpl_seats is not None and gw_seats != tpl_seats: fail('template .ops/seats.json differs from gateway registry', as_lines(gw_seats), as_lines(tpl_seats), 'gateway seats', 'template seats')
           if gw_seats != app_seats: fail('Control Room .ops/seats.json differs from gateway registry', as_lines(gw_seats), as_lines(app_seats), 'gateway seats', 'Control Room seats')
           if gw_seats != dart_seats: fail('Control Room SeatRegistry.seatIds differs from gateway registry', as_lines(gw_seats), as_lines(dart_seats), 'gateway seats', 'Control Room Dart ids')
-          print('seat-registry-check: gateway, template and Control Room ids/order match')
+          if tpl_seats is None: print('template .ops/seats.json absent; Ops is not seeded in this template branch')
+          else: print('template .ops/seats.json matches gateway registry')
+          print('seat-registry-check: gateway and Control Room ids/order match')
           # build-apk.yml: remove only the two documented intentional caller differences from the template copy.
           a = read(gw / '.agent/templates/build-apk.yml'); b = read(tpl / '.github/workflows/build-apk.yml')
           pre = '      pre_build_command: "bash tool/ci_android.sh"   # launcher label + optional native features (tool/android_label.txt, tool/android_features.txt)\n'
