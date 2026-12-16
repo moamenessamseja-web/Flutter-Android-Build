@@ -1,15 +1,17 @@
-# STATUS — حالة البوابة، 2026-12-15
+# STATUS — حالة البوابة، 2026-12-16
 
-## الحالة الحالية — 2026-12-15
+## الحالة الحالية — 2026-12-16
 
 الإصدار `v1.3.1` موجود على `main` من قبل هذه الموجة. تغييرات جعل Ops اختيارية وتحديث التوجيه اللغوي موجودة على فرعين ولم تُنشر في tag.
 
+قيم SHA أدناه هي checkpoints للتنفيذ؛ قد يضيف commit الذاكرة/الحالة ملفات توثيق فقط قبل فتح PR، وسيُتحقق من head SHA النهائي على GitHub.
+
 | المستودع | الفرع وcheckpoint | الاختبار المحلي | الحالة |
 |---|---|---|---|
-| `Flutter-Android-Build` | `agent/ops-optional-language` — `ef4859d03baa3acc7bef7570aa8e1b65b2cef303` | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | implemented but unverified |
-| `Flutter-App-Template` | `agent/ops-optional-language` — `b7ac77ac7ee89f6f958fa3f856b4377f93dd7028` | `bash tool/ci_android_selftest.sh` — **41/41** ناجحة | implemented but unverified |
+| `Flutter-Android-Build` | `agent/ops-optional-language` — code checkpoint `5c155df1893b0d6a139dee67922886793a1503be` | `bash fixtures/ops/run_tests.sh` — **46/46** ناجحة | Implemented, not yet verified by PR CI |
+| `Flutter-App-Template` | `agent/ops-optional-language` — lockfile checkpoint `35b61346fd2add704051fac7d8f25a9848ae65de` | `bash tool/ci_android_selftest.sh` — **42/42** ناجحة | Implemented, not yet verified by Build APK CI |
 
-شُغّل الاختباران محليًا في 2026-12-15. تشغيل [Build APK #49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) فشل كما كان متوقعًا على SHA `9256b90c7638d7bcb796a841f0a05eb56214002b` لأن اختبار التبديل الحي كشف الحالة العامة غير التفاعلية؛ هذا إثبات RED فقط، وليس فشلًا في التنفيذ الجديد. لا يوجد `CI` أخضر لهذه الفروع، ولا `Pull Request`، ولا `merge` بعد. لذلك لا تُسجّل تغييرات الموجة على أنها `done`. نتائج الاختبارات المحلية لا تثبت قبولها في `CI`.
+شُغّلت الاختبارات المحلية في 2026-12-15. نجح Lockfile workflow [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ bot commit `35b61346fd2add704051fac7d8f25a9848ae65de`. أما [Build APK #49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) ففشل على `9256b90c7638d7bcb796a841f0a05eb56214002b` كإشارة RED متوقعة لاختبار التبديل الحي القديم؛ لا يقيّم التنفيذ الجديد. لم يُفتح PR بعد، ولا يوجد Build APK أو PR CI أخضر على checkpoints الحالية، ولا merge. لا تسجل الموجة على أنها `done` قبل تحقق PR CI.
 
 المسار الافتراضي للتطبيق يبدأ بفكرة المالك وbrief كما هما، واختيار هوية التطبيق معه، ثم قراءة بوابة Flutter والمهارات المناسبة وإعداد `.agent/` في مستودع التطبيق. بعد ذلك يكون العمل على `feature branch` ثم `Pull Request` و`CI`. لا يلزم `.ops/` أو بطاقة أو `ledger`.
 

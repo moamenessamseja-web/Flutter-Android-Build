@@ -1,20 +1,21 @@
-# BACKLOG — ما تبقى، مع سجل الموجات، 2026-12-15
+# BACKLOG — ما تبقى، مع سجل الموجات، 2026-12-16
 
 Legend: [open] لم يبدأ · [partial] أُنجز بعضه · [manual] تحقق يدويًا لا آليًا · [implemented, not yet verified] نُفّذ ولم يتحقق بعد · [done] اكتمل بدليل التحقق المحدد.
 
 ## موجة 2026-12-15 — جعل Ops اختيارية وتوحيد مسار اللغة
 
-حالة التغييرات التالية: **implemented but unverified**. لا توجد نتيجة `CI` خضراء لهذه الفروع، ولا `Pull Request`، ولا دمج. وجود tag `v1.3.1` على `main` سابق لهذه الموجة؛ التغييرات أدناه غير منشورة في tag.
+حالة التغييرات التالية: **implemented but unverified**. لا توجد نتيجة Build APK أو PR CI خضراء لهذه الفروع، ولا `Pull Request`، ولا دمج. نجح Lockfile workflow للقالب، لكنه لا يتحقق من بناء التطبيق. وجود tag `v1.3.1` على `main` سابق لهذه الموجة؛ التغييرات أدناه غير منشورة في tag.
 
 1. [implemented, not yet verified] **بوابة Flutter هي المسار الافتراضي:** فكرة المالك وbrief كما هما، اختيار هوية التطبيق معه، قراءة البوابة والمهارات المناسبة، إعداد `.agent/` في مستودع التطبيق، ثم `feature branch` و`Pull Request` و`CI`. لا تتطلب هذه الخطوات `.ops/` أو بطاقة أو `ledger`.
 2. [implemented, not yet verified] **Ops اختيارية:** `init_ops.py` يضيف ملفات الطبقة وcaller عند اختياره ويحافظ على الملفات الموجودة. فحص العقد لا يطبق إلا على تصريح واحد صحيح `Ops-Task: T-xx`. تحديث `ledger` يكون بعد دمج بطاقة معلّمة أو يدويًا عند الحاجة.
 3. [implemented, not yet verified] **سياسة لغة التطبيق:** اختيار اللغة داخل التطبيق يتبع `Locale` والاتجاه، ولا يغير لغة الجهاز أو تطبيقًا آخر. تشير أمثلة Facebook وMANUS إلى إعداداتهما الرسمية. يعتمد خيار Android لكل تطبيق على دعم التطبيق والنظام.
 4. [implemented, not yet verified] **بوابة HTTP-only:** نسخة `.agent/HTTP_ONLY.md` في البوابة نُسخت حرفيًا من ملف القالب لتلبية drift check.
 
-**نقاط الفروع والاختبارات المحلية في 2026-12-15:**
-- بوابة `Flutter-Android-Build`: الفرع `agent/ops-optional-language`، checkpoint `ef4859d03baa3acc7bef7570aa8e1b65b2cef303`. شُغّل `bash fixtures/ops/run_tests.sh` محليًا: **46/46** ناجحة.
-- قالب `Flutter-App-Template`: الفرع `agent/ops-optional-language`، checkpoint `b7ac77ac7ee89f6f958fa3f856b4377f93dd7028`. شُغّل `bash tool/ci_android_selftest.sh` محليًا: **41/41** ناجحة.
-- نتائج الاختبارات محلية فقط؛ لا تُحوّل حالة الموجة إلى `[done]` قبل تحقق `CI` وفتح `Pull Request` ودمجه.
+**نقاط التنفيذ والاختبارات المحلية حتى 2026-12-16:**
+- بوابة `Flutter-Android-Build`: الفرع `agent/ops-optional-language`، code checkpoint `5c155df1893b0d6a139dee67922886793a1503be`. شُغّل `bash fixtures/ops/run_tests.sh` محليًا بعد آخر تعديل: **46/46** ناجحة.
+- قالب `Flutter-App-Template`: الفرع `agent/ops-optional-language`، lockfile checkpoint `35b61346fd2add704051fac7d8f25a9848ae65de`. شُغّل `bash tool/ci_android_selftest.sh` محليًا: **42/42**؛ Lockfile workflow نجح، لكن Build APK CI لا يزال غير متحقق.
+- Lockfile run [49460724219](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49460724219) نجح على source SHA `c3b311bb65de6876f70b9812f77fe6593dba0502` وأنشأ commit البوت أعلاه. Build APK RED run [49457327989](https://github.com/moamenessamseja-web/Flutter-App-Template/actions/runs/49457327989) كان اختبارًا سلبيًا متوقعًا على SHA القديم `9256b90c7638d7bcb796a841f0a05eb56214002b`، وليس نتيجة للكود الجديد.
+- نتائج الاختبارات المحلية وLockfile لا تثبت نجاح Build APK أو `PR CI`. يبقى كل PR بلا دمج حتى يراجع المالك؛ ولا تُحوّل حالة الموجة إلى `[done]` قبل دليل CI والمراجعة.
 
 ## Multi-seat orchestration layer (v1.2.0 → v1.3.1 waves)
 1. [done] **Ops layer in the gateway:** `.skills/agent-orchestration/` (protocol, seat registry, templates, 4 scripts), reusable `ops-gate.yml` + `ops-ledger.yml`, `ops-selftest.yml`, `docs/ORCHESTRATION.md`, `fixtures/ops/` self-test (33 checks). Evidence: self-test green, `Ops self-test` green on the PR, gate green from a second repository, and a probe PR rejected for touching a file outside its lane.
