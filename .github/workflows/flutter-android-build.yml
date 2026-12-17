@@ -299,8 +299,18 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUILD_MODE: ${{ inputs.build_mode }}
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ -z "$KS_B64" ]; then echo "release=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$KS_B64" ]; then
+            if [ "$BUILD_MODE" = "release" ] && [ "$EVENT" != "pull_request" ]; then
+              echo "::error title=Release signing is not configured::Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS to this app repository before a release build."
+              exit 1
+            fi
+            echo "::warning title=Temporary PR signing::No private release keystore was supplied; this pull-request APK is debug-key signed and is not installable as a release update."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           { [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; } || { echo "::error::ANDROID_KEYSTORE_BASE64 is set but ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS is missing"; exit 1; }
           ks="$RUNNER_TEMP/release.keystore"
           printf '%s' "$KS_B64" | base64 -d > "$ks"
@@ -403,16 +413,29 @@ jobs:
           SIGNER: ${{ steps.apk.outputs.signer_sha256 }}
           EVENT: ${{ github.event_name }}
           RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
-          # tool/signer_sha256.txt = the certificate every installable build of this app must carry.
-          [ -f tool/signer_sha256.txt ] || exit 0
+          # Every app pins its private certificate in tool/signer_sha256.txt.
+          if [ ! -f tool/signer_sha256.txt ]; then
+            if [ "$RELEASE_SIGNED" = "true" ]; then
+              echo "::error title=Signer fingerprint is not pinned::Commit tool/signer_sha256.txt before using this private release keystore."
+              exit 1
+            fi
+            if [ "$BUILD_MODE" = "release" ] && [ "$EVENT" != "pull_request" ]; then
+              echo "::error title=Release signing is required::A non-PR release must use the private release keystore and a pinned signer."
+              exit 1
+            fi
+            echo "::warning title=Signer pin missing::This PR build is not a verified installable release."
+            exit 0
+          fi
           want=$(tr -d ': \r\n' < tool/signer_sha256.txt | tr 'A-F' 'a-f')
           [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::tool/signer_sha256.txt is not a SHA-256 fingerprint"; exit 1; }
           if [ "$SIGNER" = "$want" ]; then echo "signer matches the pinned certificate"; exit 0; fi
           if [ "$RELEASE_SIGNED" != "true" ] && [ "$EVENT" = "pull_request" ]; then
-            echo "::warning title=Not installable as an update::no signing secrets in this run, APK is debug signed"; exit 0
+            echo "::warning title=Not installable as an update::no private release secrets in this PR run; APK is not release signed"
+            exit 0
           fi
-          echo "::error title=Wrong signing key::signer=$SIGNER expected=$want. This APK would not install over the previous version. Check the ANDROID_KEYSTORE_* secrets."
+          echo "::error title=Wrong signing key::signer=$SIGNER expected=$want. This APK would not install over the previous version."
           exit 1
 
       - name: Remove release signing material
