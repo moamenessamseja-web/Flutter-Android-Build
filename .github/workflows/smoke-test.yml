@@ -32,7 +32,9 @@ jobs:
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
-          python3 -m py_compile tools/create_release_keystore.py
+          python3 -m py_compile tools/create_release_keystore.py tools/set_signing_secrets.py tools/copy_signing_secrets.py
+          python3 -m pip install -q pynacl==1.5.0
+          python3 fixtures/signing/test_copy_signing_secrets.py
 
   method-self-test:
     name: agent_audit.py fixtures (no Flutter)
