@@ -67,6 +67,7 @@ def main():
 
     keystore = Path(args.keystore).expanduser() if args.keystore else Path.home() / ".android-release-keys" / "moamen-release.p12"
     keystore.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(keystore.parent, 0o700)
     if keystore.resolve().is_relative_to(Path.cwd().resolve()):
         sys.exit("Refusing to place the private keystore inside the current repository; use a path under your home directory.")
     password = getpass.getpass("Release keystore password (will not be displayed): ")
@@ -87,13 +88,13 @@ def main():
             "-validity", "10000",
             "-dname", "CN=Moamen Android Release,O=Moamen,C=EG",
         ], env=env)
-        os.chmod(keystore, 0o600)
     else:
         run([
             "keytool", "-list", "-keystore", str(keystore),
             "-storetype", "PKCS12", "-storepass:env", "KS_PASS",
             "-alias", args.alias,
         ], env=env)
+    os.chmod(keystore, 0o600)
 
     cert = subprocess.run([
         "keytool", "-exportcert", "-keystore", str(keystore),
