@@ -45,6 +45,7 @@ docs/
   ops-selftest.yml                self-test: runs the ops layer (46 local checks at this change) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
 fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
+tools/create_release_keystore.py   creates/reuses the permanent PKCS12 key and provisions each app's Actions secrets
 ```
 
 ## 4. The four skills
