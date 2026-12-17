@@ -396,6 +396,11 @@ jobs:
           first_size=$(du -h "$apk" | cut -f1)
           first_sha=$(sha256sum "$apk" | cut -d' ' -f1)
           files_report=""
+          # The number Android compares when updating (Flutter adds an ABI offset to the build number in split APKs).
+          version_code() {
+            [ -n "$aapt2" ] || { echo unavailable; return; }
+            "$aapt2" dump badging "$1" 2>/dev/null | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" | head -n 1
+          }
           {
             echo "### ARM APKs"
             echo "- commit: \`$COMMIT_SHA\`"
@@ -405,8 +410,9 @@ jobs:
             for candidate in "${apks[@]}"; do
               size=$(du -h "$candidate" | cut -f1)
               apk_sha=$(sha256sum "$candidate" | cut -d' ' -f1)
-              echo "- \`$(basename "$candidate")\` — $size — SHA-256: \`$apk_sha\`"
-              files_report="${files_report};$(basename "$candidate"):$size:$apk_sha"
+              code=$(version_code "$candidate")
+              echo "- \`$(basename "$candidate")\` — $size — versionCode \`${code:-unavailable}\` — SHA-256: \`$apk_sha\`"
+              files_report="${files_report};$(basename "$candidate"):$size:versionCode=${code:-unavailable}:$apk_sha"
             done
             echo "- signing certificate SHA-256: \`$signer\`"
           } >> "$GITHUB_STEP_SUMMARY"
