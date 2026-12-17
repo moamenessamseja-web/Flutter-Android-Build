@@ -45,6 +45,7 @@ docs/
   ops-selftest.yml                self-test: runs the ops layer (46 local checks at this change) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
 fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
+tools/create_release_keystore.py   creates/reuses the permanent PKCS12 key and provisions each app's Actions secrets
 ```
 
 ## 4. The four skills
@@ -84,7 +85,7 @@ Example task from a phone: *"In repo X add a dark-mode toggle to settings."* The
 Ops is not part of routine app setup. Use it only after the owner decides that actual parallel tasks, ownership lanes, or handoff tracking are needed. From the target app repository, explicitly run `python3 .skills/agent-orchestration/scripts/init_ops.py --repo . --project "Name"` (after obtaining the gateway scripts). It creates `.ops/` and copies `.agent/templates/ops.yml` to `.github/workflows/ops.yml` only when those files do not already exist; existing files are never replaced. The caller's gate runs only for a PR with one valid `Ops-Task: T-xx` line, and the ledger runs automatically only when a marked PR is merged; manual `workflow_dispatch` remains available. Do not create a card for a normal single-agent PR.
 
 ## 7. Caller workflow
-The ready file is [`.agent/templates/build-apk.yml`](.agent/templates/build-apk.yml); copy it unchanged (it is the single source, this README does not repeat its content). It triggers on pull requests, pushes to `main` and manual dispatch, pins `flutter_version: "3.47.9"`, builds `release`, passes `--org com.moamen` to the scaffold, and passes no secrets because the workflow uses none. Fetch it with, for example:
+The ready file is [`.agent/templates/build-apk.yml`](.agent/templates/build-apk.yml); copy it unchanged (it is the single source, this README does not repeat its content). It triggers on pull requests, pushes to `main` and manual dispatch, pins `flutter_version: "3.47.9"`, builds `release`, passes `--org com.moamen` to the scaffold, and passes the four private release-signing secrets to the reusable workflow. Secrets are provisioned per app repository. Fetch it with, for example:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/main/.agent/templates/build-apk.yml -o .github/workflows/build-apk.yml
 ```
@@ -92,7 +93,7 @@ The app repositories created from `Flutter-App-Template` already contain the sam
 
 The optional ops caller (`.agent/templates/ops.yml`, copied as `.github/workflows/ops.yml` by `init_ops.py`) pins `@v1.3.1` today. Its two `uses:` refs and both `gateway_ref` inputs stay aligned. The existing build caller pin remains unchanged.
 
-The **build** caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
+The **build** caller in this change pins the exact reusable-workflow commit SHA `a4d9b4fa647839c9ca1c958cd9a6fd0547aa8f83` so the tested code cannot drift. After PR #37 is merged, publish a version tag and move the caller to that tag as part of the gateway upgrade process; do not use `@main` for production apps. The separate method-check caller remains pinned to `v1.1.1`.
 
 **Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy). The same chain applies to the ops caller (`ops.yml`: the `uses:` ref **and** the `gateway_ref` input).
 
@@ -112,26 +113,26 @@ All inputs (defaults in brackets):
 | `run_tests` [true] | `flutter test`; skipped if there is no `test/` directory |
 | `build_args` [""] | Extra `flutter build apk` args, e.g. `--build-number=42` |
 | `artifact_name` [android-apk], `artifact_retention_days` [14] | APK artifact |
-| `fixed_debug_keystore` [true] | Sign with one fixed, public debug key so every APK has the same signature (see section 7a) |
+| `fixed_debug_keystore` [false] | Opt in to the old shared public Debug key for legacy compatibility only; never for publishing (see section 7a) |
 | `report_dependencies` [true] | Print the resolved direct dependencies and platform implementations with versions (annotation `Resolved dependencies` + run summary), so exact versions can be pinned without a committed `pubspec.lock`. Informational: never fails the build |
 | `gradle_cache_read_only` [false] | See caching |
 | `timeout_minutes` [30] | Job timeout |
 
 Outputs: `artifact_name`, `flutter_version` (version actually used), `signer_sha256` (fingerprint of the signing certificate).
 
-`pubspec.yaml`'s `name` must be lowercase snake_case (e.g. `my_app`); the build stops early with a clear error otherwise, because the applicationId is derived from it. With `--split-per-abi` in `build_args` the artifact contains every ABI, but the `APK ready` report describes only the first APK alphabetically; install the one matching the phone (usually `arm64-v8a`).
+`pubspec.yaml`'s `name` must be lowercase snake_case (e.g. `my_app`); the build stops early with a clear error otherwise, because the applicationId is derived from it. The gateway always builds exactly two split APKs: `arm64-v8a` and `armeabi-v7a`. It explicitly excludes `x86_64` and never emits a universal/FAT APK. Names include ABI, version name and build number (for example `app-arm64-v8a-v1.2.0-build184-release.apk`). Both APKs are listed with their own size and SHA-256 in the run summary.
 
 Every run also publishes an `APK ready` annotation and summary with the built commit, the package name (applicationId), size, APK SHA-256 and signing fingerprint; a mismatch with the fixed key raises a warning. The annotation is readable through the API (`check-runs/<job>/annotations`), no artifact download needed.
 
 `flutter create` is run with `--project-name` taken from `pubspec.yaml`, because it would otherwise use the checkout directory (the repository name, which can contain hyphens that are not valid in a Dart package name). The generated `analysis_options.yaml` is discarded when the app has none of its own.
 
-Release-mode APKs use whatever signing the app's Android project defines (Flutter's default template signs with the debug key). Private-key signing is described in 7b.
+Release-mode builds require a private keystore and a pinned certificate on non-PR events. A PR without configured secrets may build with the fixed debug key for CI only; that APK is explicitly not a release update.
 
 ### 7a. Signing
-Debug-signed APKs (debug mode, and release mode until an app defines real release signing) are signed with one shared key stored in the workflow (alias `androiddebugkey`, password `android`, certificate SHA-256 `136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233`). Without it each CI run generates a random debug key and Android refuses to install a build over the previous one. The key is public and shared between all your apps: fine for testing on your own phone, not for publishing (anyone could sign an update to your sideloaded app). Gradle ignored `~/.android/debug.keystore` on the runner (measured: three different fingerprints in three runs), so the key is injected through the `android.injected.signing.*` Gradle properties. 
+By default, debug/PR fallback APKs use the runner's generated debug key. The old fixed public Debug key is now opt-in only (`fixed_debug_keystore: true`) for legacy callers and smoke tests; the app template explicitly sets it to `false` so new app builds no longer use the old signer. (alias `androiddebugkey`, password `android`, certificate SHA-256 `136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233`). Without it each CI run generates a random debug key and Android refuses to install a build over the previous one. The key is public and shared between all your apps: fine for testing on your own phone, not for publishing (anyone could sign an update to your sideloaded app). Gradle ignored `~/.android/debug.keystore` on the runner (measured: three different fingerprints in three runs), so the key is injected through the `android.injected.signing.*` Gradle properties. 
 
 ### 7b. Release signing (private key)
-Pass `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (optional `ANDROID_KEY_PASSWORD`) as caller secrets; they override the debug key. GitHub never copies secrets into a repository created from a template, so run `tools/set_signing_secrets.py` once per new app. Three guarantees make updates install over old versions: the same applicationId, the same certificate (pinned in the app's `tool/signer_sha256.txt`; a push or dispatch build with another signer fails before upload), and a versionCode that only grows (pubspec `+N` plus the caller's run number, unless `--build-number` is given). Renaming the caller workflow file restarts the run number: raise `+N` then. An app first installed with the debug key must be uninstalled once (its local data is lost) before the first private-key build. Losing the keystore or its password means no further updates: keep two offline backups.
+The caller passes `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to the gateway. The gateway requires a private key plus `tool/signer_sha256.txt` for non-PR release builds and fails before upload on a mismatch. GitHub does not copy secrets into repositories generated from a template. Create the permanent key once, outside Git. The machine running the helper needs Java `keytool` and PyNaCl (`python3 -m pip install pynacl`). Then, from the target app root, run `python3 /path/to/Flutter-Android-Build/tools/create_release_keystore.py OWNER/REPO`. The script creates the PKCS12 file under your home directory (if it does not exist), uploads the four Actions secrets, and writes the certificate fingerprint to `tool/signer_sha256.txt`; commit that fingerprint file. For every future app, run the same script with the same `--keystore` path so every app uses the same certificate. It requires a fine-grained token with `Secrets: write` (and `Metadata: read`) on the target repository. Commit the local fingerprint file with your normal Git credentials. Keep two offline backups of the PKCS12 file and its password; never commit the keystore. VersionCode grows from pubspec `+N` plus the caller's run number unless `--build-number` is given. An app first installed with the old shared debug key must be uninstalled once before its first private-key install; local data is lost.
 
 ## 8. Caching
 - **Flutter SDK + pub cache:** `subosito/flutter-action@v2` with `cache: true` and `pub-cache: true`. The SDK cache key follows channel/version/architecture; the pub cache key additionally appends the hash of `pubspec.lock`. With an unpinned version the SDK cache changes whenever a new release appears.
@@ -167,7 +168,7 @@ The cards stay the only source of truth; the ledger branch holds a generated cop
 See `.agent/ACCESS.md`. In short:
 - Agent token (fine-grained PAT, or whatever the agent platform stores as `AGENT_CLOUD_SONNET`): Contents RW, Pull requests RW, Actions RW, Metadata R on the target repos. An Actions secret is only visible to workflow runs, not to an external agent.
 - Caller workflow: `permissions: contents: read` is enough.
-- The caller passes no secrets (the workflow uses none). `secrets: inherit` would forward the caller repo's secrets only, never this repository's.
+- The caller passes the four `ANDROID_KEYSTORE_*` secrets explicitly. Secrets must be provisioned in each app repository; a template does not copy them.
 - Never print or commit tokens.
 
 ## 11. Troubleshooting

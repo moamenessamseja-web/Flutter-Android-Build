@@ -62,7 +62,7 @@ on:
         type: boolean
         default: true
       build_args:
-        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). With --split-per-abi the artifact contains every ABI, but the APK ready report describes only the first APK alphabetically; install the one matching the device (usually arm64-v8a)."
+        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). The gateway always appends --split-per-abi and targets only android-arm,android-arm64."
         required: false
         type: string
         default: ""
@@ -77,10 +77,10 @@ on:
         type: number
         default: 14
       fixed_debug_keystore:
-        description: "Sign debug-signed builds (debug mode, and release mode while the app has no release signing) with one fixed shared debug keystore, so every APK has the same signature and updates install over each other. Not a secret and not for publishing."
+        description: "Sign debug builds and PR-only release fallbacks without private secrets with the fixed shared debug keystore. Public test key only; never for publishing."
         required: false
         type: boolean
-        default: true
+        default: false
       report_dependencies:
         description: "Print the resolved direct dependencies, platform implementations and ALL transitive packages (sorted name@version) in the run summary and as a `Resolved dependencies` annotation, so exact versions can be pinned without a committed pubspec.lock."
         required: false
@@ -98,7 +98,7 @@ on:
         default: 30
     secrets:
       ANDROID_KEYSTORE_BASE64:
-        description: "Base64 of the private release keystore. Absent = debug signing (unless tool/signer_sha256.txt exists)."
+        description: "Base64 of the private release keystore. Required for non-PR release builds."
         required: false
       ANDROID_KEYSTORE_PASSWORD:
         required: false
@@ -299,8 +299,18 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUILD_MODE: ${{ inputs.build_mode }}
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ -z "$KS_B64" ]; then echo "release=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$KS_B64" ]; then
+            if [ "$BUILD_MODE" = "release" ] && [ "$EVENT" != "pull_request" ]; then
+              echo "::error title=Release signing is not configured::Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS to this app repository before a release build."
+              exit 1
+            fi
+            echo "::warning title=Temporary PR signing::No private release keystore was supplied; this pull-request APK is debug-key signed and is not installable as a release update."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           { [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; } || { echo "::error::ANDROID_KEYSTORE_BASE64 is set but ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS is missing"; exit 1; }
           ks="$RUNNER_TEMP/release.keystore"
           printf '%s' "$KS_B64" | base64 -d > "$ks"
@@ -320,73 +330,116 @@ jobs:
           } >> "$gh_home/gradle.properties"
           echo "release=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build APK
+      - name: Build ARM APKs
+        id: build
         env:
           RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
           BUILD_MODE: ${{ inputs.build_mode }}
           BUILD_ARGS: ${{ inputs.build_args }}
         run: |
-          # Release-signed builds get a versionCode that only grows: pubspec "+N" plus the caller's run number.
-          if [ "$RELEASE_SIGNED" = "true" ] && [[ "$BUILD_ARGS" != *--build-number* ]]; then
-            base=$(sed -n 's/^version:[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml | head -n 1)
-            BUILD_ARGS="$BUILD_ARGS --build-number=$(( ${base:-0} + GITHUB_RUN_NUMBER ))"
+          # Keep versionCode monotonic for private release signing.
+          base=$(sed -n 's/^version:[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml | head -n 1)
+          base=${base:-0}
+          version_name=$(sed -n 's/^version:[[:space:]]*\([^+]*\).*/\1/p' pubspec.yaml | head -n 1 | tr -d "\"'")
+          build_number="$base"
+          if [[ "$BUILD_ARGS" =~ --build-number[=[:space:]]([0-9]+) ]]; then
+            build_number="${BASH_REMATCH[1]}"
+          elif [ "$RELEASE_SIGNED" = "true" ]; then
+            build_number=$(( base + GITHUB_RUN_NUMBER ))
+            BUILD_ARGS="$BUILD_ARGS --build-number=$build_number"
           fi
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          # Ship only the two Android ARM ABIs. Never produce a universal/FAT APK or x86_64.
           # shellcheck disable=SC2086
-          flutter build apk "--$BUILD_MODE" $BUILD_ARGS 2>&1 | tee "$LOG_DIR/build.log"
+          flutter build apk "--$BUILD_MODE" $BUILD_ARGS --split-per-abi --target-platform android-arm,android-arm64 2>&1 | tee "$LOG_DIR/build.log"
 
-      - name: Report APK details
+      - name: Name and report ARM APKs
         id: apk
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          FIXED_DEBUG_KEYSTORE: ${{ inputs.fixed_debug_keystore }}
-          RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
           ANALYZE_STATUS: ${{ steps.analyze.outputs.analyze || 'disabled' }}
           TESTS_STATUS: ${{ steps.test.outputs.tests || 'disabled' }}
+          VERSION_NAME: ${{ steps.build.outputs.version_name }}
+          BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
-          apk=$(find build/app/outputs/flutter-apk -maxdepth 1 -name '*.apk' | sort | head -n 1)
-          [ -n "$apk" ] || { echo "::error::No APK found after build"; exit 1; }
-          size=$(du -h "$apk" | cut -f1)
-          apk_sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          out=build/app/outputs/flutter-apk
+          shopt -s nullglob
+          apks=("$out"/*.apk)
+          [ "${#apks[@]}" -eq 2 ] || { echo "::error::Expected exactly two ARM APKs, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
+          for apk in "${apks[@]}"; do
+            name=$(basename "$apk")
+            case "$name" in
+              *-arm64-v8a-*) abi=arm64-v8a ;;
+              *-armeabi-v7a-*) abi=armeabi-v7a ;;
+              *) echo "::error::Unexpected ABI output: $name"; exit 1 ;;
+            esac
+            mv "$apk" "$out/app-$abi-v$VERSION_NAME-build$BUILD_NUMBER-$BUILD_MODE.apk"
+          done
+          apks=("$out"/*.apk)
+          apk="${apks[0]}"
           signer="unavailable"
           apksigner=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$apksigner" ]; then
             signer=$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
             [ -n "$signer" ] || signer="unavailable"
+            for candidate in "${apks[@]:1}"; do
+              other=$("$apksigner" verify --print-certs "$candidate" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+              [ "$other" = "$signer" ] || { echo "::error::ARM APKs have different signing certificates"; exit 1; }
+            done
           fi
           echo "signer_sha256=$signer" >> "$GITHUB_OUTPUT"
           pkg="unavailable"
           aapt2=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$aapt2" ]; then pkg=$("$aapt2" dump packagename "$apk" 2>/dev/null || true); [ -n "$pkg" ] || pkg="unavailable"; fi
-          expected="136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233"
-          if [ "$RELEASE_SIGNED" != "true" ] && [ "$FIXED_DEBUG_KEYSTORE" = "true" ] && [ "$signer" != "unavailable" ] && [ "$signer" != "$expected" ]; then
-            echo "::warning title=Signing key differs from the fixed debug key::signer=$signer expected=$expected. The app may define its own signing config; set fixed_debug_keystore=false if that is intended."
-          fi
-          echo "::notice title=APK ready::commit=${COMMIT_SHA} package=$pkg analyze=$ANALYZE_STATUS tests=$TESTS_STATUS file=$(basename "$apk") size=$size apk_sha256=$apk_sha signer_sha256=$signer"
+          first_size=$(du -h "$apk" | cut -f1)
+          first_sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          files_report=""
           {
-            echo "### APK"
-            echo "- commit: \`${COMMIT_SHA}\`"
+            echo "### ARM APKs"
+            echo "- commit: \`$COMMIT_SHA\`"
             echo "- package (applicationId): \`$pkg\`"
+            echo "- version: \`$VERSION_NAME+$BUILD_NUMBER\`"
             echo "- analyze: \`$ANALYZE_STATUS\` / tests: \`$TESTS_STATUS\`"
-            echo "- file: \`$(basename "$apk")\` ($size)"
-            echo "- APK SHA-256: \`$apk_sha\`"
+            for candidate in "${apks[@]}"; do
+              size=$(du -h "$candidate" | cut -f1)
+              apk_sha=$(sha256sum "$candidate" | cut -d' ' -f1)
+              echo "- \`$(basename "$candidate")\` — $size — SHA-256: \`$apk_sha\`"
+              files_report="${files_report};$(basename "$candidate"):$size:$apk_sha"
+            done
             echo "- signing certificate SHA-256: \`$signer\`"
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=APK ready::commit=$COMMIT_SHA package=$pkg version=$VERSION_NAME+$BUILD_NUMBER file=$(basename "$apk") size=$first_size apk_sha256=$first_sha arm_apks=$files_report signer_sha256=$signer"
 
       - name: Enforce pinned signer
         env:
           SIGNER: ${{ steps.apk.outputs.signer_sha256 }}
           EVENT: ${{ github.event_name }}
           RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
-          # tool/signer_sha256.txt = the certificate every installable build of this app must carry.
-          [ -f tool/signer_sha256.txt ] || exit 0
+          # Every app pins its private certificate in tool/signer_sha256.txt.
+          if [ ! -f tool/signer_sha256.txt ]; then
+            if [ "$RELEASE_SIGNED" = "true" ]; then
+              echo "::error title=Signer fingerprint is not pinned::Commit tool/signer_sha256.txt before using this private release keystore."
+              exit 1
+            fi
+            if [ "$BUILD_MODE" = "release" ] && [ "$EVENT" != "pull_request" ]; then
+              echo "::error title=Release signing is required::A non-PR release must use the private release keystore and a pinned signer."
+              exit 1
+            fi
+            echo "::warning title=Signer pin missing::This PR build is not a verified installable release."
+            exit 0
+          fi
           want=$(tr -d ': \r\n' < tool/signer_sha256.txt | tr 'A-F' 'a-f')
           [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::tool/signer_sha256.txt is not a SHA-256 fingerprint"; exit 1; }
           if [ "$SIGNER" = "$want" ]; then echo "signer matches the pinned certificate"; exit 0; fi
           if [ "$RELEASE_SIGNED" != "true" ] && [ "$EVENT" = "pull_request" ]; then
-            echo "::warning title=Not installable as an update::no signing secrets in this run, APK is debug signed"; exit 0
+            echo "::warning title=Not installable as an update::no private release secrets in this PR run; APK is not release signed"
+            exit 0
           fi
-          echo "::error title=Wrong signing key::signer=$SIGNER expected=$want. This APK would not install over the previous version. Check the ANDROID_KEYSTORE_* secrets."
+          echo "::error title=Wrong signing key::signer=$SIGNER expected=$want. This APK would not install over the previous version."
           exit 1
 
       - name: Remove release signing material
