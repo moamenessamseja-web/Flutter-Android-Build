@@ -104,11 +104,11 @@ def main():
             "-alias", args.alias,
         ], env=env)
 
-    cert = run([
+    cert = subprocess.run([
         "keytool", "-exportcert", "-keystore", str(keystore),
         "-storetype", "PKCS12", "-storepass:env", "KS_PASS",
         "-alias", args.alias,
-    ], env=env, capture=True).stdout.encode()
+    ], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env).stdout
     fingerprint = hashlib.sha256(cert).hexdigest()
     blob = base64.b64encode(keystore.read_bytes()).decode()
 
