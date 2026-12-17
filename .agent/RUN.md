@@ -50,6 +50,6 @@ Continue on the same branch (or a new `agent/<task>` branch) and repeat C and D.
 - The sandbox may reset (tools and clones disappear): `bash $GW/.skills/engineer-in-charge/scripts/setup_sandbox.sh <owner/repo> ...`. Facts about the sandbox: `harness-tools.md` section 8.
 
 ## Known limits
-- A non-PR release requires the app's private Release keystore secrets and pinned `tool/signer_sha256.txt`. PR builds without secrets may use the fixed public debug key for CI only; do not install that artifact as a Release update. New apps must provision the same permanent PKCS12 key with `tools/create_release_keystore.py`.
+- A non-PR release requires the app's private Release keystore secrets and pinned `tool/signer_sha256.txt`. PR builds without secrets may use the fixed public debug key for CI only; do not install that artifact as a Release update. New apps must provision the same permanent PKCS12 key with the gateway helper `python3 /path/to/Flutter-Android-Build/tools/create_release_keystore.py OWNER/REPO`.
 - `android/` is generated on each build, so native customisation (permissions, icon, label) needs a pre-build step; see `flutter-ci-engineering/references/android-ci-injection.md` and the `pre_build_command` input.
 - Every new repository starts with a cold cache: the first build takes about 6 minutes, later ones about 2-3.
