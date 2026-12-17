@@ -77,7 +77,7 @@ on:
         type: number
         default: 14
       fixed_debug_keystore:
-        description: "Sign debug-signed builds (debug mode, and release mode while the app has no release signing) with one fixed shared debug keystore, so every APK has the same signature and updates install over each other. Not a secret and not for publishing."
+        description: "Sign debug builds and PR-only release fallbacks without private secrets with the fixed shared debug keystore. Public test key only; never for publishing."
         required: false
         type: boolean
         default: true
@@ -98,7 +98,7 @@ on:
         default: 30
     secrets:
       ANDROID_KEYSTORE_BASE64:
-        description: "Base64 of the private release keystore. Absent = debug signing (unless tool/signer_sha256.txt exists)."
+        description: "Base64 of the private release keystore. Required for non-PR release builds."
         required: false
       ANDROID_KEYSTORE_PASSWORD:
         required: false
