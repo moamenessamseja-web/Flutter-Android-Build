@@ -67,6 +67,7 @@ jobs:
       working_directory: fixtures/smoke_app
       flutter_version: "3.47.9"
       build_mode: debug
+      fixed_debug_keystore: true
       artifact_name: smoke-apk-pinned
       artifact_retention_days: 1
 
