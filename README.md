@@ -140,7 +140,7 @@ The caller passes `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDRO
 
 | Situation | Tool |
 |---|---|
-| **Every new app (normal path)**: only a token is needed | `GH_TOKEN=... python3 tools/copy_signing_secrets.py OWNER/manager-assistant-ready OWNER/APP` |
+| **Every new app (normal path)**: use a fine-grained token with Contents: read/write, Workflows: write, Actions: read/write, Checks: read, and Secrets: write on both source and target repositories | `GH_TOKEN=... python3 tools/copy_signing_secrets.py OWNER/manager-assistant-ready OWNER/APP` |
 | The source repository is gone: restore from the `.p12` backup | `GH_TOKEN=... KS_PASS=... python3 tools/set_signing_secrets.py OWNER/APP backup.p12` |
 | A deliberately **separate** key (for example an app handed to a client) | `tools/create_release_keystore.py OWNER/APP --keystore ~/new.p12`, run from the app root; it needs `--replace-pin` when a pin exists |
 
