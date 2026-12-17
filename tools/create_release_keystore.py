@@ -21,16 +21,7 @@ import sys
 import urllib.error
 import urllib.request
 
-API = "https://api.github.com/repos/{repo}/actions/secrets/{name}"
 ALIAS_DEFAULT = "moamen-release"
-KEY_NAMES = (
-    "ANDROID_KEYSTORE_BASE64",
-    "ANDROID_KEYSTORE_PASSWORD",
-    "ANDROID_KEY_ALIAS",
-    "ANDROID_KEY_PASSWORD",
-)
-
-
 def run(command, *, env=None, capture=False):
     return subprocess.run(
         command,
@@ -111,6 +102,11 @@ def main():
     ], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env).stdout
     fingerprint = hashlib.sha256(cert).hexdigest()
     blob = base64.b64encode(keystore.read_bytes()).decode()
+    pin = Path("tool/signer_sha256.txt")
+    if pin.exists():
+        existing = pin.read_text(encoding="utf-8").strip().lower().replace(":", "")
+        if existing != fingerprint and not args.replace_pin:
+            sys.exit("Existing tool/signer_sha256.txt differs. Review it; use --replace-pin only for an intentional key rotation.")
 
     try:
         from nacl import encoding, public
