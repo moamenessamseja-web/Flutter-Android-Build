@@ -93,7 +93,7 @@ The app repositories created from `Flutter-App-Template` already contain the sam
 
 The optional ops caller (`.agent/templates/ops.yml`, copied as `.github/workflows/ops.yml` by `init_ops.py`) pins `@v1.3.1` today. Its two `uses:` refs and both `gateway_ref` inputs stay aligned. The existing build caller pin remains unchanged.
 
-The **build** caller pins a release tag (`@v1.1.1` today; `v1.0.0` keeps working), so a change to this repository cannot break your apps until you move them to a newer tag; `@main` would follow every change immediately. Releases: https://github.com/moamenessamseja-web/Flutter-Android-Build/releases.
+The **build** caller in this change pins the exact reusable-workflow commit SHA `a4d9b4fa647839c9ca1c958cd9a6fd0547aa8f83` so the tested code cannot drift. After PR #37 is merged, publish a version tag and move the caller to that tag as part of the gateway upgrade process; do not use `@main` for production apps. The separate method-check caller remains pinned to `v1.1.1`.
 
 **Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy). The same chain applies to the ops caller (`ops.yml`: the `uses:` ref **and** the `gateway_ref` input).
 
