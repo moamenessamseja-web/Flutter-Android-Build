@@ -80,7 +80,7 @@ on:
         description: "Sign debug builds and PR-only release fallbacks without private secrets with the fixed shared debug keystore. Public test key only; never for publishing."
         required: false
         type: boolean
-        default: true
+        default: false
       report_dependencies:
         description: "Print the resolved direct dependencies, platform implementations and ALL transitive packages (sorted name@version) in the run summary and as a `Resolved dependencies` annotation, so exact versions can be pinned without a committed pubspec.lock."
         required: false
