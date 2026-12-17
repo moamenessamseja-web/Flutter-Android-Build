@@ -113,7 +113,7 @@ All inputs (defaults in brackets):
 | `run_tests` [true] | `flutter test`; skipped if there is no `test/` directory |
 | `build_args` [""] | Extra `flutter build apk` args, e.g. `--build-number=42` |
 | `artifact_name` [android-apk], `artifact_retention_days` [14] | APK artifact |
-| `fixed_debug_keystore` [true] | Use the shared public debug key for debug builds and PR-only release fallbacks; never for publishing (see section 7a) |
+| `fixed_debug_keystore` [false] | Opt in to the old shared public Debug key for legacy compatibility only; never for publishing (see section 7a) |
 | `report_dependencies` [true] | Print the resolved direct dependencies and platform implementations with versions (annotation `Resolved dependencies` + run summary), so exact versions can be pinned without a committed `pubspec.lock`. Informational: never fails the build |
 | `gradle_cache_read_only` [false] | See caching |
 | `timeout_minutes` [30] | Job timeout |
