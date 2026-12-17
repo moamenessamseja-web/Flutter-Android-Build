@@ -31,6 +31,7 @@ jobs:
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
+          python3 -m py_compile tools/create_release_keystore.py
 
   method-self-test:
     name: agent_audit.py fixtures (no Flutter)
