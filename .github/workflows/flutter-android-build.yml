@@ -62,7 +62,7 @@ on:
         type: boolean
         default: true
       build_args:
-        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). With --split-per-abi the artifact contains every ABI, but the APK ready report describes only the first APK alphabetically; install the one matching the device (usually arm64-v8a)."
+        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). The gateway always appends --split-per-abi and targets only android-arm,android-arm64."
         required: false
         type: string
         default: ""
