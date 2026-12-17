@@ -393,6 +393,9 @@ jobs:
           pkg="unavailable"
           aapt2=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$aapt2" ]; then pkg=$("$aapt2" dump packagename "$apk" 2>/dev/null || true); [ -n "$pkg" ] || pkg="unavailable"; fi
+          first_size=$(du -h "$apk" | cut -f1)
+          first_sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          files_report=""
           {
             echo "### ARM APKs"
             echo "- commit: \`$COMMIT_SHA\`"
@@ -403,10 +406,11 @@ jobs:
               size=$(du -h "$candidate" | cut -f1)
               apk_sha=$(sha256sum "$candidate" | cut -d' ' -f1)
               echo "- \`$(basename "$candidate")\` — $size — SHA-256: \`$apk_sha\`"
+              files_report="${files_report};$(basename "$candidate"):$size:$apk_sha"
             done
             echo "- signing certificate SHA-256: \`$signer\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=APK ready::commit=$COMMIT_SHA package=$pkg version=$VERSION_NAME+$BUILD_NUMBER APKs=2 signer_sha256=$signer"
+          echo "::notice title=APK ready::commit=$COMMIT_SHA package=$pkg version=$VERSION_NAME+$BUILD_NUMBER file=$(basename "$apk") size=$first_size apk_sha256=$first_sha arm_apks=$files_report signer_sha256=$signer"
 
       - name: Enforce pinned signer
         env:
