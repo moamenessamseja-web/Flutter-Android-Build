@@ -63,7 +63,7 @@ def main():
         parser.error("repo must be OWNER/NAME")
     token = os.environ.get("GH_TOKEN")
     if not token:
-        sys.exit("GH_TOKEN is not set; provide a fine-grained token with Actions: write and Contents: read on the target repo")
+        sys.exit("GH_TOKEN is not set; provide a fine-grained token with Actions: write on the target repo; use Contents: write separately when committing the local signer pin")
 
     keystore = Path(args.keystore).expanduser() if args.keystore else Path.home() / ".android-release-keys" / "moamen-release.p12"
     keystore.parent.mkdir(parents=True, exist_ok=True)
