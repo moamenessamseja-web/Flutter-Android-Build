@@ -37,7 +37,7 @@ Clone it, read its own `.agent/` after the gateway, inspect before changing anyt
 - Repository and PR links; branch name.
 - **Commit SHA** that was built (the owner quotes it back when confirming the install).
 - Build result and run link; the APK download place: run page -> Artifacts -> `android-apk` (link `https://github.com/$OWNER/$APP/actions/runs/$RUN`).
-- The package name (applicationId) printed in the `APK ready` annotation, the file size and the signing fingerprint. The fingerprint is the same across builds, so a new APK installs over the old one without uninstalling. If it ever differs, say so: the owner must uninstall first.
+- The package name (applicationId), both ARM APK filenames/sizes (`arm64-v8a` and `armeabi-v7a`), version/build number, and signing fingerprint. The gateway rejects a non-PR release unless the private key and `tool/signer_sha256.txt` match.
 - What was verified and what was not, using the verification ladder (typically: "CI green, APK built; not run on a device").
 - Open questions or decisions that need the owner.
 
@@ -50,6 +50,6 @@ Continue on the same branch (or a new `agent/<task>` branch) and repeat C and D.
 - The sandbox may reset (tools and clones disappear): `bash $GW/.skills/engineer-in-charge/scripts/setup_sandbox.sh <owner/repo> ...`. Facts about the sandbox: `harness-tools.md` section 8.
 
 ## Known limits
-- The APK is signed with the shared public debug key (fine for testing, not for publishing). Real release signing is a later step.
+- A non-PR release requires the app's private Release keystore secrets and pinned `tool/signer_sha256.txt`. PR builds without secrets may use the fixed public debug key for CI only; do not install that artifact as a Release update. New apps must provision the same permanent PKCS12 key with `tools/create_release_keystore.py`.
 - `android/` is generated on each build, so native customisation (permissions, icon, label) needs a pre-build step; see `flutter-ci-engineering/references/android-ci-injection.md` and the `pre_build_command` input.
 - Every new repository starts with a cold cache: the first build takes about 6 minutes, later ones about 2-3.
