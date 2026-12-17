@@ -45,7 +45,9 @@ docs/
   ops-selftest.yml                self-test: runs the ops layer (46 local checks at this change) on every PR that touches it
 fixtures/smoke_app/               minimal Flutter app (no android/ folder) used only by the smoke test
 fixtures/ops/                     a fake app with task cards, plus the self-test of the ops layer
-tools/create_release_keystore.py   creates/reuses the permanent PKCS12 key and provisions each app's Actions secrets
+tools/copy_signing_secrets.py      gives a new app the owner's permanent release key (normal path, section 7b)
+tools/set_signing_secrets.py       same, from the .p12 backup file
+tools/create_release_keystore.py   creates a separate key when an app deliberately needs its own
 ```
 
 ## 4. The four skills
@@ -126,13 +128,29 @@ Every run also publishes an `APK ready` annotation and summary with the built co
 
 `flutter create` is run with `--project-name` taken from `pubspec.yaml`, because it would otherwise use the checkout directory (the repository name, which can contain hyphens that are not valid in a Dart package name). The generated `analysis_options.yaml` is discarded when the app has none of its own.
 
-Release-mode builds require a private keystore and a pinned certificate on non-PR events. A PR without configured secrets may build with the fixed debug key for CI only; that APK is explicitly not a release update.
+Release-mode builds require a private keystore and a pinned certificate on non-PR events. A PR without configured secrets may build with the runner's debug key for CI only; that APK is explicitly not a release update.
 
 ### 7a. Signing
 By default, debug/PR fallback APKs use the runner's generated debug key. The old fixed public Debug key is now opt-in only (`fixed_debug_keystore: true`) for legacy callers and smoke tests; the app template explicitly sets it to `false` so new app builds no longer use the old signer. (alias `androiddebugkey`, password `android`, certificate SHA-256 `136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233`). Without it each CI run generates a random debug key and Android refuses to install a build over the previous one. The key is public and shared between all your apps: fine for testing on your own phone, not for publishing (anyone could sign an update to your sideloaded app). Gradle ignored `~/.android/debug.keystore` on the runner (measured: three different fingerprints in three runs), so the key is injected through the `android.injected.signing.*` Gradle properties. 
 
 ### 7b. Release signing (private key)
-The caller passes `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to the gateway. The gateway requires a private key plus `tool/signer_sha256.txt` for non-PR release builds and fails before upload on a mismatch. GitHub does not copy secrets into repositories generated from a template. Create the permanent key once, outside Git. The machine running the helper needs Java `keytool` and PyNaCl (`python3 -m pip install pynacl`). Then, from the target app root, run `python3 /path/to/Flutter-Android-Build/tools/create_release_keystore.py OWNER/REPO`. The script creates the PKCS12 file under your home directory (if it does not exist), uploads the four Actions secrets, and writes the certificate fingerprint to `tool/signer_sha256.txt`; commit that fingerprint file. For every future app, run the same script with the same `--keystore` path so every app uses the same certificate. It requires a fine-grained token with `Secrets: write` (and `Metadata: read`) on the target repository. Commit the local fingerprint file with your normal Git credentials. Keep two offline backups of the PKCS12 file and its password; never commit the keystore. VersionCode grows from pubspec `+N` plus the caller's run number unless `--build-number` is given. An app first installed with the old shared debug key must be uninstalled once before its first private-key install; local data is lost.
+The caller passes `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` to the gateway. A non-PR release build needs them plus `tool/signer_sha256.txt`, and fails before upload on a mismatch. A PR without secrets builds with the runner's throw-away debug key, for CI only.
+
+**The owner's permanent key** has certificate SHA-256 `810e157600d8b4f8f9465f05398e9283fc0fd83dcc2a758cdd7cfedf328881b5`. It lives in the Actions secrets of `manager-assistant-ready` and in the owner's offline backup. The app template pins it, so generated apps inherit the pin. GitHub does **not** copy secrets into a generated repository: provision each new app once.
+
+| Situation | Tool |
+|---|---|
+| **Every new app (normal path)**: only a token is needed | `GH_TOKEN=... python3 tools/copy_signing_secrets.py OWNER/manager-assistant-ready OWNER/APP` |
+| The source repository is gone: restore from the `.p12` backup | `GH_TOKEN=... KS_PASS=... python3 tools/set_signing_secrets.py OWNER/APP backup.p12` |
+| A deliberately **separate** key (for example an app handed to a client) | `tools/create_release_keystore.py OWNER/APP --keystore ~/new.p12`, run from the app root; it needs `--replace-pin` when a pin exists |
+
+**What makes an update install over the old version** (all of them, always):
+1. Same certificate: enforced by the pin.
+2. Same applicationId: do not change the pubspec `name` or `--org` after the first install.
+3. A higher versionCode: pubspec `+N` plus the caller's run number, plus Flutter's per-ABI offset for split APKs. Do not rename `build-apk.yml` (its run number restarts at 1) and do not lower `+N`. The `APK ready` annotation shows the real versionCode of both APKs.
+4. Same ABI file as before (`arm64-v8a` on current phones).
+
+An app first installed with a debug key must be uninstalled once; its local data is lost. Never commit a keystore or a password. Anyone holding the `.p12` and its password can sign an update to every app that uses it.
 
 ## 8. Caching
 - **Flutter SDK + pub cache:** `subosito/flutter-action@v2` with `cache: true` and `pub-cache: true`. The SDK cache key follows channel/version/architecture; the pub cache key additionally appends the hash of `pubspec.lock`. With an unpinned version the SDK cache changes whenever a new release appears.

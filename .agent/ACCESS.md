@@ -15,7 +15,7 @@ The agent needs a GitHub token to push branches, open Pull Requests and dispatch
 ## 3. Workflow execution permissions
 These are independent of the agent token:
 - The caller workflow's `GITHUB_TOKEN` only needs `contents: read` for the reusable workflow (the workflow declares exactly that).
-- The caller template passes no secrets because the workflow uses none. If a caller uses `secrets: inherit` it forwards the **caller repository's** secrets only, never secrets stored in this central repository. When release signing is added, pass the keystore secrets by name (see the comment in `templates/build-apk.yml`).
+- The caller template passes the four `ANDROID_*` signing secrets by name; they are the **caller repository's** own secrets (give them to each new app once with `tools/copy_signing_secrets.py`, README section 7b). `secrets: inherit` also forwards only the caller repository's secrets, never secrets stored in this central repository.
 - Events created with `GITHUB_TOKEN` do not start other workflows. A Pull Request opened by the agent's own token (a PAT) triggers `pull_request` workflows normally; one opened by a workflow using `GITHUB_TOKEN` would not. This is why the agent should use the PAT, not a workflow, to open PRs.
 - Fork pull requests do not receive secrets and get a read-only token.
 
