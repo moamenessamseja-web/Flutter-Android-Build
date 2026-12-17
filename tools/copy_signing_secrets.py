@@ -8,7 +8,7 @@ stored secret, so a temporary workflow on a throw-away branch of SOURCE seals th
 APP's Actions public key. Only GitHub can open the sealed values, and only for APP. The temporary branch and
 its run are deleted afterwards. Nothing is pushed to SOURCE's default branch.
 
-Needs: Python 3 standard library only, and a token with contents, workflows, actions and secrets write access.
+Needs: Python 3 standard library only, and a fine-grained token with Contents: read/write, Workflows: write, Actions: read/write, Checks: read, and Secrets: write on both repositories.
 Keep an offline copy of the keystore anyway: if SOURCE and its secrets are lost, this tool cannot help.
 """
 import argparse
