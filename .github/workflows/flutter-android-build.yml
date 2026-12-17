@@ -323,17 +323,17 @@ jobs:
       - name: Build ARM APKs
         id: build
         env:
-          RELEASE_SIGNED: \${{ steps.sign.outputs.release }}
-          BUILD_MODE: \${{ inputs.build_mode }}
-          BUILD_ARGS: \${{ inputs.build_args }}
+          RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
+          BUILD_MODE: ${{ inputs.build_mode }}
+          BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           # Keep versionCode monotonic for private release signing.
           base=$(sed -n 's/^version:[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml | head -n 1)
-          base=\${base:-0}
+          base=${base:-0}
           version_name=$(sed -n 's/^version:[[:space:]]*\([^+]*\).*/\1/p' pubspec.yaml | head -n 1 | tr -d "\"'")
           build_number="$base"
           if [[ "$BUILD_ARGS" =~ --build-number[=[:space:]]([0-9]+) ]]; then
-            build_number="\${BASH_REMATCH[1]}"
+            build_number="${BASH_REMATCH[1]}"
           elif [ "$RELEASE_SIGNED" = "true" ]; then
             build_number=$(( base + GITHUB_RUN_NUMBER ))
             BUILD_ARGS="$BUILD_ARGS --build-number=$build_number"
@@ -347,18 +347,18 @@ jobs:
       - name: Name and report ARM APKs
         id: apk
         env:
-          COMMIT_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
-          ANALYZE_STATUS: \${{ steps.analyze.outputs.analyze || 'disabled' }}
-          TESTS_STATUS: \${{ steps.test.outputs.tests || 'disabled' }}
-          VERSION_NAME: \${{ steps.build.outputs.version_name }}
-          BUILD_NUMBER: \${{ steps.build.outputs.build_number }}
-          BUILD_MODE: \${{ inputs.build_mode }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ANALYZE_STATUS: ${{ steps.analyze.outputs.analyze || 'disabled' }}
+          TESTS_STATUS: ${{ steps.test.outputs.tests || 'disabled' }}
+          VERSION_NAME: ${{ steps.build.outputs.version_name }}
+          BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
+          BUILD_MODE: ${{ inputs.build_mode }}
         run: |
           out=build/app/outputs/flutter-apk
           shopt -s nullglob
           apks=("$out"/*.apk)
-          [ "\${#apks[@]}" -eq 2 ] || { echo "::error::Expected exactly two ARM APKs, found \${#apks[@]}"; printf '%s\n' "\${apks[@]}"; exit 1; }
-          for apk in "\${apks[@]}"; do
+          [ "${#apks[@]}" -eq 2 ] || { echo "::error::Expected exactly two ARM APKs, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
+          for apk in "${apks[@]}"; do
             name=$(basename "$apk")
             case "$name" in
               *-arm64-v8a-*) abi=arm64-v8a ;;
@@ -368,20 +368,20 @@ jobs:
             mv "$apk" "$out/app-$abi-v$VERSION_NAME-build$BUILD_NUMBER-$BUILD_MODE.apk"
           done
           apks=("$out"/*.apk)
-          apk="\${apks[0]}"
+          apk="${apks[0]}"
           signer="unavailable"
-          apksigner=$(find "\${ANDROID_HOME:-/nonexistent}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          apksigner=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$apksigner" ]; then
             signer=$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
             [ -n "$signer" ] || signer="unavailable"
-            for candidate in "\${apks[@]:1}"; do
+            for candidate in "${apks[@]:1}"; do
               other=$("$apksigner" verify --print-certs "$candidate" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
               [ "$other" = "$signer" ] || { echo "::error::ARM APKs have different signing certificates"; exit 1; }
             done
           fi
           echo "signer_sha256=$signer" >> "$GITHUB_OUTPUT"
           pkg="unavailable"
-          aapt2=$(find "\${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
+          aapt2=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$aapt2" ]; then pkg=$("$aapt2" dump packagename "$apk" 2>/dev/null || true); [ -n "$pkg" ] || pkg="unavailable"; fi
           {
             echo "### ARM APKs"
@@ -389,7 +389,7 @@ jobs:
             echo "- package (applicationId): \`$pkg\`"
             echo "- version: \`$VERSION_NAME+$BUILD_NUMBER\`"
             echo "- analyze: \`$ANALYZE_STATUS\` / tests: \`$TESTS_STATUS\`"
-            for candidate in "\${apks[@]}"; do
+            for candidate in "${apks[@]}"; do
               size=$(du -h "$candidate" | cut -f1)
               apk_sha=$(sha256sum "$candidate" | cut -d' ' -f1)
               echo "- \`$(basename "$candidate")\` — $size — SHA-256: \`$apk_sha\`"
