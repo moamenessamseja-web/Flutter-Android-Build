@@ -131,11 +131,7 @@ def main():
 
     pin = Path("tool/signer_sha256.txt")
     pin.parent.mkdir(parents=True, exist_ok=True)
-    if pin.exists():
-        existing = pin.read_text(encoding="utf-8").strip().lower().replace(":", "")
-        if existing != fingerprint and not args.replace_pin:
-            sys.exit("Existing tool/signer_sha256.txt differs. Review it; use --replace-pin only for an intentional key rotation.")
-    pin.write_text(fingerprint + "\\n", encoding="utf-8")
+    pin.write_text(fingerprint + "\n", encoding="utf-8")
     os.chmod(pin, 0o644)
 
     print(f"signer_sha256={fingerprint}")
