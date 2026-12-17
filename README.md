@@ -89,7 +89,7 @@ The ready file is [`.agent/templates/build-apk.yml`](.agent/templates/build-apk.
 ```bash
 curl -fsSL https://raw.githubusercontent.com/moamenessamseja-web/Flutter-Android-Build/main/.agent/templates/build-apk.yml -o .github/workflows/build-apk.yml
 ```
-The app repositories created from `Flutter-App-Template` already contain the same file; when the ready file changes, update the template's copy too. The caller passes the four private release-signing secrets to this reusable workflow.
+The app repositories created from `Flutter-App-Template` already contain the same file; when the ready file changes, update the template's copy too.
 
 The optional ops caller (`.agent/templates/ops.yml`, copied as `.github/workflows/ops.yml` by `init_ops.py`) pins `@v1.3.1` today. Its two `uses:` refs and both `gateway_ref` inputs stay aligned. The existing build caller pin remains unchanged.
 
