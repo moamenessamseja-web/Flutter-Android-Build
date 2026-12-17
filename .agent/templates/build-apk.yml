@@ -19,14 +19,17 @@ concurrency:
 
 jobs:
   android:
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@v1.1.1
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@7dd828e394abb95aac9e8c43b0236df0e0240ae2
     with:
       flutter_version: "3.47.9"            # pinned on purpose; change only deliberately
       build_mode: release
       scaffold_args: "--org com.moamen"    # applicationId = com.moamen.<pubspec name>; cannot change after the first install
-    # No secrets are passed: the workflow uses none. When release signing is added, pass them by name:
-    #   secrets:
-    #     ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    # Release signing: set once per repository with the gateway's tools/set_signing_secrets.py. Unset = debug signing.
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   # Enforces the .agent/ method on Pull Requests only (a fresh repository has no .agent/ state yet, so pushes to main are not checked).
   # It is a separate job: a failing method check never blocks the APK build.
