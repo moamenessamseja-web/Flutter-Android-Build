@@ -9,6 +9,7 @@ on:
     paths:
       - ".github/workflows/**"
       - "fixtures/**"
+      - "tools/**"
       - ".skills/engineer-in-charge/scripts/**"
       - ".skills/engineer-in-charge/assets/agent-templates/**"
 
