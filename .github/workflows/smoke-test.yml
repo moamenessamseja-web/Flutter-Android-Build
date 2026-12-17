@@ -100,9 +100,38 @@ jobs:
       artifact_name: smoke-apk-ownsigning
       artifact_retention_days: 1
 
+  throwaway-key:
+    name: Generate a disposable release keystore
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      b64: ${{ steps.k.outputs.b64 }}
+      sha: ${{ steps.k.outputs.sha }}
+    steps:
+      - id: k
+        run: |
+          keytool -genkeypair -keystore t.p12 -storetype PKCS12 -storepass smoke-only-pass -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname CN=smoke
+          echo "b64=$(base64 -w0 t.p12)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(keytool -exportcert -keystore t.p12 -storepass smoke-only-pass -alias upload | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  release-signing:
+    name: Private release keystore path
+    needs: throwaway-key
+    uses: ./.github/workflows/flutter-android-build.yml
+    with:
+      working_directory: fixtures/smoke_app
+      flutter_version: "3.47.9"
+      build_mode: release
+      artifact_name: smoke-apk-signed
+      artifact_retention_days: 1
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ needs.throwaway-key.outputs.b64 }}
+      ANDROID_KEYSTORE_PASSWORD: smoke-only-pass
+      ANDROID_KEY_ALIAS: upload
+
   verify-signing:
     name: Signing assertions
-    needs: [pinned, release-mode, own-signing]
+    needs: [pinned, release-mode, own-signing, throwaway-key, release-signing]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -111,10 +140,13 @@ jobs:
           PINNED: ${{ needs.pinned.outputs.signer_sha256 }}
           RELEASE: ${{ needs.release-mode.outputs.signer_sha256 }}
           OWN: ${{ needs.own-signing.outputs.signer_sha256 }}
+          SIGNED: ${{ needs.release-signing.outputs.signer_sha256 }}
+          WANT_SIGNED: ${{ needs.throwaway-key.outputs.sha }}
         run: |
           echo "pinned=$PINNED"; echo "release=$RELEASE"; echo "own=$OWN"; echo "expected=$FIXED_SIGNER_SHA256"
           fail=0
           [ "$PINNED" = "$FIXED_SIGNER_SHA256" ]  || { echo "::error::debug build is not signed with the fixed key"; fail=1; }
           [ "$RELEASE" = "$FIXED_SIGNER_SHA256" ] || { echo "::error::release build is not signed with the fixed key"; fail=1; }
           { [ -n "$OWN" ] && [ "$OWN" != "unavailable" ] && [ "$OWN" != "$FIXED_SIGNER_SHA256" ]; } || { echo "::error::fixed_debug_keystore=false must produce a different, readable signer"; fail=1; }
+          [ "$SIGNED" = "$WANT_SIGNED" ] || { echo "::error::release keystore was not used: got $SIGNED want $WANT_SIGNED"; fail=1; }
           exit "$fail"

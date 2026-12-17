@@ -96,6 +96,17 @@ on:
         required: false
         type: number
         default: 30
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        description: "Base64 of the private release keystore. Absent = debug signing (unless tool/signer_sha256.txt exists)."
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        description: "Defaults to the keystore password (always equal for PKCS12)."
+        required: false
     outputs:
       artifact_name:
         description: "Name of the uploaded APK artifact."
@@ -281,11 +292,45 @@ jobs:
             echo "android.injected.signing.key.password=android"
           } >> "$gh_home/gradle.properties"
 
+      - name: Install release keystore
+        id: sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "release=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          { [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; } || { echo "::error::ANDROID_KEYSTORE_BASE64 is set but ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS is missing"; exit 1; }
+          ks="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KS_B64" | base64 -d > "$ks"
+          KEY_PASS="${KEY_PASS:-$KS_PASS}"
+          # Fail here with a clear message, not deep inside Gradle.
+          KS_PASS="$KS_PASS" keytool -list -keystore "$ks" -storepass:env KS_PASS -alias "$KS_ALIAS" > /dev/null \
+            || { echo "::error::Cannot open the release keystore: wrong password, wrong alias or corrupt base64"; exit 1; }
+          esc() { printf '%s' "${1//\\/\\\\}"; }
+          gh_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gh_home"
+          # Appended after the debug properties: in a .properties file the last value wins.
+          {
+            echo "android.injected.signing.store.file=$ks"
+            echo "android.injected.signing.store.password=$(esc "$KS_PASS")"
+            echo "android.injected.signing.key.alias=$(esc "$KS_ALIAS")"
+            echo "android.injected.signing.key.password=$(esc "$KEY_PASS")"
+          } >> "$gh_home/gradle.properties"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
       - name: Build APK
         env:
+          RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
           BUILD_MODE: ${{ inputs.build_mode }}
           BUILD_ARGS: ${{ inputs.build_args }}
         run: |
+          # Release-signed builds get a versionCode that only grows: pubspec "+N" plus the caller's run number.
+          if [ "$RELEASE_SIGNED" = "true" ] && [[ "$BUILD_ARGS" != *--build-number* ]]; then
+            base=$(sed -n 's/^version:[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml | head -n 1)
+            BUILD_ARGS="$BUILD_ARGS --build-number=$(( ${base:-0} + GITHUB_RUN_NUMBER ))"
+          fi
           # shellcheck disable=SC2086
           flutter build apk "--$BUILD_MODE" $BUILD_ARGS 2>&1 | tee "$LOG_DIR/build.log"
 
@@ -294,6 +339,7 @@ jobs:
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           FIXED_DEBUG_KEYSTORE: ${{ inputs.fixed_debug_keystore }}
+          RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
           ANALYZE_STATUS: ${{ steps.analyze.outputs.analyze || 'disabled' }}
           TESTS_STATUS: ${{ steps.test.outputs.tests || 'disabled' }}
         run: |
@@ -312,7 +358,7 @@ jobs:
           aapt2=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$aapt2" ]; then pkg=$("$aapt2" dump packagename "$apk" 2>/dev/null || true); [ -n "$pkg" ] || pkg="unavailable"; fi
           expected="136966601854d1bd1397841d7d5ef10f1145bd8ac71c49f8ac6812857f136233"
-          if [ "$FIXED_DEBUG_KEYSTORE" = "true" ] && [ "$signer" != "unavailable" ] && [ "$signer" != "$expected" ]; then
+          if [ "$RELEASE_SIGNED" != "true" ] && [ "$FIXED_DEBUG_KEYSTORE" = "true" ] && [ "$signer" != "unavailable" ] && [ "$signer" != "$expected" ]; then
             echo "::warning title=Signing key differs from the fixed debug key::signer=$signer expected=$expected. The app may define its own signing config; set fixed_debug_keystore=false if that is intended."
           fi
           echo "::notice title=APK ready::commit=${COMMIT_SHA} package=$pkg analyze=$ANALYZE_STATUS tests=$TESTS_STATUS file=$(basename "$apk") size=$size apk_sha256=$apk_sha signer_sha256=$signer"
@@ -325,6 +371,30 @@ jobs:
             echo "- APK SHA-256: \`$apk_sha\`"
             echo "- signing certificate SHA-256: \`$signer\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce pinned signer
+        env:
+          SIGNER: ${{ steps.apk.outputs.signer_sha256 }}
+          EVENT: ${{ github.event_name }}
+          RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
+        run: |
+          # tool/signer_sha256.txt = the certificate every installable build of this app must carry.
+          [ -f tool/signer_sha256.txt ] || exit 0
+          want=$(tr -d ': \r\n' < tool/signer_sha256.txt | tr 'A-F' 'a-f')
+          [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::tool/signer_sha256.txt is not a SHA-256 fingerprint"; exit 1; }
+          if [ "$SIGNER" = "$want" ]; then echo "signer matches the pinned certificate"; exit 0; fi
+          if [ "$RELEASE_SIGNED" != "true" ] && [ "$EVENT" = "pull_request" ]; then
+            echo "::warning title=Not installable as an update::no signing secrets in this run, APK is debug signed"; exit 0
+          fi
+          echo "::error title=Wrong signing key::signer=$SIGNER expected=$want. This APK would not install over the previous version. Check the ANDROID_KEYSTORE_* secrets."
+          exit 1
+
+      - name: Remove release signing material
+        if: ${{ always() }}
+        run: |
+          rm -f "$RUNNER_TEMP/release.keystore"
+          f="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          if [ -f "$f" ]; then sed -i '/^android\.injected\.signing\./d' "$f"; fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
