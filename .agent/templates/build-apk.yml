@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   android:
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@63b0b232e5903847427e8d6dbe962f8c882a643c
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@a4d9b4fa647839c9ca1c958cd9a6fd0547aa8f83
     with:
       flutter_version: "3.47.9"            # pinned on purpose; change only deliberately
       build_mode: release
