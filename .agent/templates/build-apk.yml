@@ -9,6 +9,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "auto = main builds the client app, any other branch or pull request builds the test copy"
+        type: choice
+        options: [auto, client, test]
+        default: auto
 
 permissions:
   contents: read
@@ -19,12 +25,14 @@ concurrency:
 
 jobs:
   android:
-    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@1183ada644af816ec745752db577b7ef06161d1e
+    uses: moamenessamseja-web/Flutter-Android-Build/.github/workflows/flutter-android-build.yml@07ef128d34df2d804f9720c5812a605072cf0087
     with:
       flutter_version: "3.47.9"            # pinned on purpose; change only deliberately
       build_mode: release
       fixed_debug_keystore: false  # retire the old shared Debug signer from app builds
-      # The gateway emits only arm64-v8a and armeabi-v7a APKs, with version/build in each filename.
+      # One FAT APK (arm64-v8a + armeabi-v7a) named <app>-build-<N>.apk. main builds the client app; every other branch and
+      # pull request builds a separate test copy (applicationId + ".dev", label + " (تجربة)") that installs next to it.
+      channel: ${{ inputs.channel == 'client' && 'client' || inputs.channel == 'test' && 'test' || github.ref == 'refs/heads/main' && 'client' || 'test' }}
       scaffold_args: "--org com.moamen"    # applicationId = com.moamen.<pubspec name>; cannot change after the first install
     # Release signing: the template already pins the owner's certificate (tool/signer_sha256.txt). Once per new app run
     # the gateway's tools/copy_signing_secrets.py to give the repository the four secrets (gateway README section 7b).

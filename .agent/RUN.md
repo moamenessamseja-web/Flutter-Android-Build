@@ -37,7 +37,7 @@ Clone it, read its own `.agent/` after the gateway, inspect before changing anyt
 - Repository and PR links; branch name.
 - **Commit SHA** that was built (the owner quotes it back when confirming the install).
 - Build result and run link; the APK download place: run page -> Artifacts -> `android-apk` (link `https://github.com/$OWNER/$APP/actions/runs/$RUN`).
-- The package name (applicationId), both ARM APK filenames/sizes (`arm64-v8a` and `armeabi-v7a`), version/build number, and signing fingerprint. The gateway rejects a non-PR release unless the private key and `tool/signer_sha256.txt` match.
+- The package name (applicationId), the single FAT APK's filename/size (`<app>-build-<N>.apk`), its native libraries (`arm64-v8a,armeabi-v7a`), versionCode, minimum Android API, channel (`client` from `main`, `test` elsewhere), and signing fingerprint. The gateway rejects a non-PR release unless the private key and `tool/signer_sha256.txt` match.
 - What was verified and what was not, using the verification ladder (typically: "CI green, APK built; not run on a device").
 - Open questions or decisions that need the owner.
 
