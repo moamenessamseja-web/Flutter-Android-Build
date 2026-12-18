@@ -62,7 +62,17 @@ on:
         type: boolean
         default: true
       build_args:
-        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). The gateway always appends --split-per-abi and targets only android-arm,android-arm64."
+        description: "Extra arguments for `flutter build apk` (e.g. --build-number=42 --dart-define=ENV=prod). The gateway builds ONE FAT APK for android-arm and android-arm64 and always sets --build-number itself (your number + 2000, see README section 7b)."
+        required: false
+        type: string
+        default: ""
+      channel:
+        description: "client = the app your users get (applicationId as generated). test = a separate copy that installs next to the client one: applicationId gets the suffix .dev and the launcher label gets ' (تجربة)', so test builds never touch the client copy's data."
+        required: false
+        type: string
+        default: "client"
+      apk_name:
+        description: "Base name of the APK file. Default: the pubspec name with _ replaced by -. The file is <name>[-test][-debug|-profile]-build-<N>.apk."
         required: false
         type: string
         default: ""
@@ -140,7 +150,11 @@ jobs:
         env:
           BUILD_MODE: ${{ inputs.build_mode }}
           ANDROID_SCAFFOLD: ${{ inputs.android_scaffold }}
+          CHANNEL: ${{ inputs.channel }}
+          APK_NAME: ${{ inputs.apk_name }}
         run: |
+          case "$CHANNEL" in client|test) ;; *) echo "::error::channel must be client or test (got '$CHANNEL')"; exit 1;; esac
+          [[ "$APK_NAME" =~ ^([a-z0-9][a-z0-9-]*)?$ ]] || { echo "::error::apk_name must be lowercase letters, digits and hyphens (got '$APK_NAME')"; exit 1; }
           case "$BUILD_MODE" in release|debug|profile) ;; *) echo "::error::build_mode must be release, debug or profile (got '$BUILD_MODE')"; exit 1;; esac
           case "$ANDROID_SCAFFOLD" in auto|never) ;; *) echo "::error::android_scaffold must be auto or never (got '$ANDROID_SCAFFOLD')"; exit 1;; esac
           # Log directory for failure diagnostics (uploaded only when the job fails).
@@ -250,6 +264,42 @@ jobs:
           PRE_BUILD_COMMAND: ${{ inputs.pre_build_command }}
         run: bash -eo pipefail -c "$PRE_BUILD_COMMAND" 2>&1 | tee "$LOG_DIR/pre-build.log"
 
+      - name: Configure Android build (ARM libraries only, channel)
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, sys
+          app = pathlib.Path("android/app")
+          if (app / "build.gradle.kts").exists():
+              gradle, kts = app / "build.gradle.kts", True
+          elif (app / "build.gradle").exists():
+              gradle, kts = app / "build.gradle", False
+          else:
+              sys.exit("::error::android/app/build.gradle(.kts) not found")
+          test = os.environ["CHANNEL"] == "test"
+          # Plugins may ship x86/x86_64 libraries; without libflutter.so for those ABIs such a phone would install the app and crash.
+          if kts:
+              block = '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += setOf("lib/x86/**", "lib/x86_64/**")\n        }\n    }\n'
+              if test:
+                  block += '    defaultConfig {\n        applicationIdSuffix = ".dev"\n    }\n'
+          else:
+              block = "\nandroid {\n    packaging {\n        jniLibs {\n            excludes += ['lib/x86/**', 'lib/x86_64/**']\n        }\n    }\n"
+              if test:
+                  block += '    defaultConfig {\n        applicationIdSuffix ".dev"\n    }\n'
+          gradle.write_text(gradle.read_text(encoding="utf-8") + block + "}\n", encoding="utf-8")
+          if test:
+              manifest = app / "src/main/AndroidManifest.xml"
+              text = manifest.read_text(encoding="utf-8")
+              found = re.search(r'(<application\b[^>]*?android:label=")([^"]*)(")', text, re.S)
+              if not found or found.group(2).startswith("@"):
+                  print("::warning title=Test label::the launcher label is not a plain text, so the test copy keeps the same name (it still installs separately)")
+              else:
+                  text = text[:found.start(2)] + found.group(2) + " (تجربة)" + text[found.end(2):]
+                  manifest.write_text(text, encoding="utf-8")
+          print(f"configured: gradle={gradle.name} test_channel={test}")
+          PY
+
       - name: Analyze
         id: analyze
         if: ${{ inputs.run_analyze }}
@@ -330,31 +380,38 @@ jobs:
           } >> "$gh_home/gradle.properties"
           echo "release=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build ARM APKs
+      - name: Build FAT APK
         id: build
         env:
           RELEASE_SIGNED: ${{ steps.sign.outputs.release }}
           BUILD_MODE: ${{ inputs.build_mode }}
           BUILD_ARGS: ${{ inputs.build_args }}
         run: |
-          # Keep versionCode monotonic for private release signing.
           base=$(sed -n 's/^version:[^+]*+\([0-9]*\).*/\1/p' pubspec.yaml | head -n 1)
           base=${base:-0}
           version_name=$(sed -n 's/^version:[[:space:]]*\([^+]*\).*/\1/p' pubspec.yaml | head -n 1 | tr -d "\"'")
           build_number="$base"
           if [[ "$BUILD_ARGS" =~ --build-number[=[:space:]]([0-9]+) ]]; then
             build_number="${BASH_REMATCH[1]}"
+            BUILD_ARGS=$(printf '%s' "$BUILD_ARGS" | sed -E 's/--build-number([=[:space:]])[0-9]+//')
           elif [ "$RELEASE_SIGNED" = "true" ]; then
             build_number=$(( base + GITHUB_RUN_NUMBER ))
-            BUILD_ARGS="$BUILD_ARGS --build-number=$build_number"
           fi
-          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
-          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          # Ship only the two Android ARM ABIs. Never produce a universal/FAT APK or x86_64.
+          # versionCode is the number Android compares when installing an update. Earlier gateway versions built split APKs,
+          # and Flutter added an ABI offset to their versionCode (arm64-v8a = 2000 + build number). A FAT APK with the plain
+          # number would look OLDER than such an installed build and be refused, so every build gets the same +2000.
+          version_code=$(( build_number + 2000 ))
+          {
+            echo "version_name=$version_name"
+            echo "build_number=$build_number"
+            echo "version_code=$version_code"
+          } >> "$GITHUB_OUTPUT"
+          # One FAT APK with the two ARM ABIs: 32-bit phones (armeabi-v7a) and 64-bit phones (arm64-v8a).
+          # x86_64 is left out on purpose: it only serves emulators and rare Intel devices, and adds about a third to the size.
           # shellcheck disable=SC2086
-          flutter build apk "--$BUILD_MODE" $BUILD_ARGS --split-per-abi --target-platform android-arm,android-arm64 2>&1 | tee "$LOG_DIR/build.log"
+          flutter build apk "--$BUILD_MODE" $BUILD_ARGS --build-number="$version_code" --target-platform android-arm,android-arm64 2>&1 | tee "$LOG_DIR/build.log"
 
-      - name: Name and report ARM APKs
+      - name: Name and report APK
         id: apk
         env:
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -362,61 +419,64 @@ jobs:
           TESTS_STATUS: ${{ steps.test.outputs.tests || 'disabled' }}
           VERSION_NAME: ${{ steps.build.outputs.version_name }}
           BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
+          VERSION_CODE: ${{ steps.build.outputs.version_code }}
           BUILD_MODE: ${{ inputs.build_mode }}
+          CHANNEL: ${{ inputs.channel }}
+          APK_NAME: ${{ inputs.apk_name }}
         run: |
           out=build/app/outputs/flutter-apk
           shopt -s nullglob
           apks=("$out"/*.apk)
-          [ "${#apks[@]}" -eq 2 ] || { echo "::error::Expected exactly two ARM APKs, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
-          for apk in "${apks[@]}"; do
-            name=$(basename "$apk")
-            case "$name" in
-              *-arm64-v8a-*) abi=arm64-v8a ;;
-              *-armeabi-v7a-*) abi=armeabi-v7a ;;
-              *) echo "::error::Unexpected ABI output: $name"; exit 1 ;;
-            esac
-            mv "$apk" "$out/app-$abi-v$VERSION_NAME-build$BUILD_NUMBER-$BUILD_MODE.apk"
-          done
-          apks=("$out"/*.apk)
-          apk="${apks[0]}"
+          [ "${#apks[@]}" -eq 1 ] || { echo "::error::Expected exactly one APK, found ${#apks[@]}"; printf '%s\n' "${apks[@]}"; exit 1; }
+          name="$APK_NAME"
+          if [ -z "$name" ]; then
+            name=$(sed -n 's/^name:[[:space:]]*//p' pubspec.yaml | sed 's/[[:space:]]*#.*$//' | head -n 1 | tr -d "\"' \r" | tr '_' '-')
+          fi
+          mid=""
+          [ "$CHANNEL" = "test" ] && mid="-test"
+          [ "$BUILD_MODE" = "release" ] || mid="$mid-$BUILD_MODE"
+          apk="$out/$name$mid-build-$BUILD_NUMBER.apk"
+          mv "${apks[0]}" "$apk"
           signer="unavailable"
           apksigner=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$apksigner" ]; then
             signer=$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
             [ -n "$signer" ] || signer="unavailable"
-            for candidate in "${apks[@]:1}"; do
-              other=$("$apksigner" verify --print-certs "$candidate" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
-              [ "$other" = "$signer" ] || { echo "::error::ARM APKs have different signing certificates"; exit 1; }
-            done
           fi
           echo "signer_sha256=$signer" >> "$GITHUB_OUTPUT"
-          pkg="unavailable"
+          # What is inside the file, read from the file itself.
+          abis=$(unzip -Z1 "$apk" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | paste -sd, -)
+          [ "$abis" = "arm64-v8a,armeabi-v7a" ] || { echo "::error title=Unexpected native libraries::APK contains '$abis'; expected exactly arm64-v8a,armeabi-v7a"; exit 1; }
+          pkg="unavailable"; code="unavailable"; min_sdk="unavailable"
           aapt2=$(find "${ANDROID_HOME:-/nonexistent}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1)
-          if [ -n "$aapt2" ]; then pkg=$("$aapt2" dump packagename "$apk" 2>/dev/null || true); [ -n "$pkg" ] || pkg="unavailable"; fi
-          first_size=$(du -h "$apk" | cut -f1)
-          first_sha=$(sha256sum "$apk" | cut -d' ' -f1)
-          files_report=""
-          # The number Android compares when updating (Flutter adds an ABI offset to the build number in split APKs).
-          version_code() {
-            [ -n "$aapt2" ] || { echo unavailable; return; }
-            "$aapt2" dump badging "$1" 2>/dev/null | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" | head -n 1
-          }
+          if [ -n "$aapt2" ]; then
+            badging=$("$aapt2" dump badging "$apk" 2>/dev/null || true)
+            pkg=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)
+            code=$(printf '%s\n' "$badging" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)
+            min_sdk=$(printf '%s\n' "$badging" | sed -n "s/^\(sdkVersion\|minSdkVersion\):'\([0-9]*\)'.*/\2/p" | head -n 1)
+            if [ -z "$min_sdk" ]; then
+              raw=$(printf '%s\n' "$badging" | grep -i 'sdk' | tr '\n' ' ')
+              echo "::warning title=minSdk not parsed::aapt2 lines: $raw"
+              min_sdk="unavailable"
+            fi
+            [ "$code" = "$VERSION_CODE" ] || { echo "::error title=versionCode mismatch::APK has '$code', expected $VERSION_CODE"; exit 1; }
+            if [ "$CHANNEL" = "test" ]; then
+              case "$pkg" in *.dev) ;; *) echo "::error title=Test channel::applicationId '$pkg' does not end with .dev"; exit 1;; esac
+            fi
+          fi
+          size=$(du -h "$apk" | cut -f1)
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
           {
-            echo "### ARM APKs"
+            echo "### APK ($CHANNEL channel)"
+            echo "- file: \`$(basename "$apk")\` — $size — SHA-256: \`$sha\`"
             echo "- commit: \`$COMMIT_SHA\`"
             echo "- package (applicationId): \`$pkg\`"
-            echo "- version: \`$VERSION_NAME+$BUILD_NUMBER\`"
+            echo "- version: \`$VERSION_NAME+$BUILD_NUMBER\` — versionCode \`$code\`"
+            echo "- native libraries: \`$abis\` — minimum Android API \`$min_sdk\`"
             echo "- analyze: \`$ANALYZE_STATUS\` / tests: \`$TESTS_STATUS\`"
-            for candidate in "${apks[@]}"; do
-              size=$(du -h "$candidate" | cut -f1)
-              apk_sha=$(sha256sum "$candidate" | cut -d' ' -f1)
-              code=$(version_code "$candidate")
-              echo "- \`$(basename "$candidate")\` — $size — versionCode \`${code:-unavailable}\` — SHA-256: \`$apk_sha\`"
-              files_report="${files_report};$(basename "$candidate"):$size:versionCode=${code:-unavailable}:$apk_sha"
-            done
             echo "- signing certificate SHA-256: \`$signer\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=APK ready::commit=$COMMIT_SHA package=$pkg version=$VERSION_NAME+$BUILD_NUMBER file=$(basename "$apk") size=$first_size apk_sha256=$first_sha arm_apks=$files_report signer_sha256=$signer"
+          echo "::notice title=APK ready::commit=$COMMIT_SHA channel=$CHANNEL package=$pkg version=$VERSION_NAME+$BUILD_NUMBER versionCode=$code file=$(basename "$apk") size=$size abis=$abis minSdk=$min_sdk apk_sha256=$sha signer_sha256=$signer"
 
       - name: Enforce pinned signer
         env:

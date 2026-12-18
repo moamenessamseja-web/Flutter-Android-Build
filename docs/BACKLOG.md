@@ -43,7 +43,7 @@ C1 bootstrap (GW#14) · C2 drift-check (GW#15) · C3+C4 audit hardening + D4 fix
 ## Owner decisions / taps still open
 - **D3 branch protection [OWNER taps]:** gateway `main` require PR + smoke checks (incl. signing assertions); template `main` require `android` (+ `method` now bootstrap-fixed). Brief prepared in the session report.
 - **D2 release signing [OWNER DECISION FIRST]:** Termux `keytool`, offline backup discipline, key-loss = permanent Play identity loss, secret names, `build_target: apk|aab`, `fixed_debug_keystore: false`, target `v1.3.1`. Wait for explicit choices.
-- **D6 per-ABI artifacts [OWNER]:** ~42MB fat zip vs ~18MB arm64-only; more artifacts/complexity. Implement only if chosen.
+- **D6 per-ABI artifacts [DECIDED 2026-12-17]:** the owner chose ONE FAT APK with the two ARM ABIs (clients may have 32-bit phones). Per-ABI files are no longer produced.
 - **Archive probe [OWNER]:** `zz-v111-probe` still live (zz-c1-probe + zz-lock-probe already archived). Never delete; evidence snapshotted in STATUS.md.
 
 ## Template (`Flutter-App-Template`)

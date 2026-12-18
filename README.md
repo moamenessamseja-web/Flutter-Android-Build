@@ -95,7 +95,7 @@ The app repositories created from `Flutter-App-Template` already contain the sam
 
 The optional ops caller (`.agent/templates/ops.yml`, copied as `.github/workflows/ops.yml` by `init_ops.py`) pins `@v1.3.1` today. Its two `uses:` refs and both `gateway_ref` inputs stay aligned. The existing build caller pin remains unchanged.
 
-The **build** caller in this change pins the exact reusable-workflow commit SHA `a4d9b4fa647839c9ca1c958cd9a6fd0547aa8f83` so the tested code cannot drift. After PR #37 is merged, publish a version tag and move the caller to that tag as part of the gateway upgrade process; do not use `@main` for production apps. The separate method-check caller remains pinned to `v1.1.1`.
+The **build** caller pins an exact reusable-workflow commit SHA (see the ready file) so the tested code cannot drift; do not use `@main` for production apps. The separate method-check caller remains pinned to `v1.1.1`. Apps that still pin `v1.0.0`/`v1.1.1` keep the old behaviour (split or fat APK with the old file names and the old debug-key flow) until their owner moves the pin.
 
 **Upgrade process:** change the gateway on a branch -> `Smoke test` green on that PR -> merge -> new tag (e.g. `v1.0.1`) -> update the ref in ONE app first (its `build-apk.yml`: both `uses:` lines and `gateway_ref`), build it -> if green, update the other apps and `.agent/templates/build-apk.yml` (and the template repository's copy). The same chain applies to the ops caller (`ops.yml`: the `uses:` ref **and** the `gateway_ref` input).
 
@@ -113,7 +113,9 @@ All inputs (defaults in brackets):
 | `pre_build_command` [""] | Shell command after `pub get`/scaffold and before analyze/test/build (e.g. `bash tool/ci_inject_android.sh` for repos that inject native changes into a generated `android/`) |
 | `run_analyze` [true], `analyze_args` [--no-fatal-infos] | Analyzer step; warnings and errors fail, infos do not |
 | `run_tests` [true] | `flutter test`; skipped if there is no `test/` directory |
-| `build_args` [""] | Extra `flutter build apk` args, e.g. `--build-number=42` |
+| `build_args` [""] | Extra `flutter build apk` args, e.g. `--dart-define=ENV=prod`. The gateway sets `--build-number` itself (your number + 2000, see 7b) |
+| `channel` [client] | `client` = the app your users get. `test` = a separate copy that installs next to it (applicationId + `.dev`, launcher label + ` (تجربة)`) |
+| `apk_name` [""] | Base name of the APK file (default: the pubspec name, `_` -> `-`) |
 | `artifact_name` [android-apk], `artifact_retention_days` [14] | APK artifact |
 | `fixed_debug_keystore` [false] | Opt in to the old shared public Debug key for legacy compatibility only; never for publishing (see section 7a) |
 | `report_dependencies` [true] | Print the resolved direct dependencies and platform implementations with versions (annotation `Resolved dependencies` + run summary), so exact versions can be pinned without a committed `pubspec.lock`. Informational: never fails the build |
@@ -122,9 +124,11 @@ All inputs (defaults in brackets):
 
 Outputs: `artifact_name`, `flutter_version` (version actually used), `signer_sha256` (fingerprint of the signing certificate).
 
-`pubspec.yaml`'s `name` must be lowercase snake_case (e.g. `my_app`); the build stops early with a clear error otherwise, because the applicationId is derived from it. The gateway always builds exactly two split APKs: `arm64-v8a` and `armeabi-v7a`. It explicitly excludes `x86_64` and never emits a universal/FAT APK. Names include ABI, version name and build number (for example `app-arm64-v8a-v1.2.0-build184-release.apk`). Both APKs are listed with their own size and SHA-256 in the run summary.
+`pubspec.yaml`'s `name` must be lowercase snake_case (e.g. `my_app`); the build stops early with a clear error otherwise, because the applicationId is derived from it.
 
-Every run also publishes an `APK ready` annotation and summary with the built commit, the package name (applicationId), size, APK SHA-256 and signing fingerprint; a mismatch with the fixed key raises a warning. The annotation is readable through the API (`check-runs/<job>/annotations`), no artifact download needed.
+**Output: one FAT APK** containing `arm64-v8a` (64-bit phones) and `armeabi-v7a` (32-bit phones), named `<app>-build-<N>.apk` (for example `manager-assistant-build-170.apk`; the test channel adds `-test`, debug/profile builds add `-debug`/`-profile`). `x86`/`x86_64` are left out on purpose and excluded from the packaging, because they only serve emulators and rare Intel devices and add about a third to the size. The libraries inside are read from the finished file and the build fails if they differ from the two ARM ABIs. Very old phones are limited by the Android version, not by the CPU: the run summary shows the minimum Android API of the APK.
+
+Every run also publishes an `APK ready` annotation and summary with the commit, channel, package name (applicationId), versionCode, native libraries, minimum Android API, size, APK SHA-256 and signing fingerprint. The annotation is readable through the API (`check-runs/<job>/annotations`), no artifact download needed.
 
 `flutter create` is run with `--project-name` taken from `pubspec.yaml`, because it would otherwise use the checkout directory (the repository name, which can contain hyphens that are not valid in a Dart package name). The generated `analysis_options.yaml` is discarded when the app has none of its own.
 
@@ -147,8 +151,8 @@ The caller passes `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDRO
 **What makes an update install over the old version** (all of them, always):
 1. Same certificate: enforced by the pin.
 2. Same applicationId: do not change the pubspec `name` or `--org` after the first install.
-3. A higher versionCode: pubspec `+N` plus the caller's run number, plus Flutter's per-ABI offset for split APKs. Do not rename `build-apk.yml` (its run number restarts at 1) and do not lower `+N`. The `APK ready` annotation shows the real versionCode of both APKs.
-4. Same ABI file as before (`arm64-v8a` on current phones).
+3. A higher versionCode: the gateway sets it to pubspec `+N` plus the caller's run number, plus **2000**. The 2000 is a floor: earlier gateway versions built split APKs whose versionCode already carried Flutter's ABI offset (`arm64-v8a` = 2000 + number), and a FAT APK without it would look older than such an installed build. Do not rename `build-apk.yml` (its run number restarts at 1) and do not lower `+N`. The `APK ready` annotation shows the real versionCode.
+4. The test channel is a different app (applicationId `.dev`), so it never updates, replaces or reads the client app's data.
 
 An app first installed with a debug key must be uninstalled once; its local data is lost. Never commit a keystore or a password. Anyone holding the `.p12` and its password can sign an update to every app that uses it.
 
