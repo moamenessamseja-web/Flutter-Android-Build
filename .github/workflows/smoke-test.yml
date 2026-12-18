@@ -175,12 +175,14 @@ jobs:
       - name: Assert one FAT APK per channel with the agreed names
         run: |
           ls -l client test
+          shopt -s nullglob
+          clients=(client/*); tests=(test/*)
           fail=0
-          [ "$(ls client | wc -l)" = 1 ] || fail=1
-          ls client | grep -Eq '^smoke-app-build-[0-9]+\.apk$' || fail=1
-          [ "$(ls test | wc -l)" = 1 ] || fail=1
-          ls test | grep -Eq '^smoke-app-test-build-[0-9]+\.apk$' || fail=1
-          for f in client/*.apk test/*.apk; do
+          [ "${#clients[@]}" = 1 ] || fail=1
+          [[ "${clients[0]##*/}" =~ ^smoke-app-build-[0-9]+\.apk$ ]] || { echo "::error::unexpected client file name ${clients[0]}"; fail=1; }
+          [ "${#tests[@]}" = 1 ] || fail=1
+          [[ "${tests[0]##*/}" =~ ^smoke-app-test-build-[0-9]+\.apk$ ]] || { echo "::error::unexpected test file name ${tests[0]}"; fail=1; }
+          for f in "${clients[@]}" "${tests[@]}"; do
             abis=$(unzip -Z1 "$f" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | paste -sd, -)
             [ "$abis" = "arm64-v8a,armeabi-v7a" ] || { echo "::error::$f contains '$abis'"; fail=1; }
           done
