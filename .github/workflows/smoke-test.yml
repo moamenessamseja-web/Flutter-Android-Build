@@ -141,6 +141,51 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: smoke-only-pass
       ANDROID_KEY_ALIAS: upload
 
+  test-channel:
+    name: Test channel (separate .dev copy)
+    needs: throwaway-key
+    uses: ./.github/workflows/flutter-android-build.yml
+    with:
+      working_directory: fixtures/smoke_app
+      flutter_version: "3.47.9"
+      build_mode: release
+      channel: test
+      pre_build_command: "mkdir -p tool && printf '%s' '${{ needs.throwaway-key.outputs.sha }}' > tool/signer_sha256.txt"
+      artifact_name: smoke-apk-test
+      artifact_retention_days: 1
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ needs.throwaway-key.outputs.b64 }}
+      ANDROID_KEYSTORE_PASSWORD: smoke-only-pass
+      ANDROID_KEY_ALIAS: upload
+
+  verify-names:
+    name: File names (client and test)
+    needs: [release-signing, test-channel]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-apk-signed
+          path: client
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-apk-test
+          path: test
+      - name: Assert one FAT APK per channel with the agreed names
+        run: |
+          ls -l client test
+          fail=0
+          [ "$(ls client | wc -l)" = 1 ] || fail=1
+          ls client | grep -Eq '^smoke-app-build-[0-9]+\.apk$' || fail=1
+          [ "$(ls test | wc -l)" = 1 ] || fail=1
+          ls test | grep -Eq '^smoke-app-test-build-[0-9]+\.apk$' || fail=1
+          for f in client/*.apk test/*.apk; do
+            abis=$(unzip -Z1 "$f" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u | paste -sd, -)
+            [ "$abis" = "arm64-v8a,armeabi-v7a" ] || { echo "::error::$f contains '$abis'"; fail=1; }
+          done
+          exit "$fail"
+
   verify-signing:
     name: Signing assertions
     needs: [pinned, release-mode, own-signing, throwaway-key, release-signing]
